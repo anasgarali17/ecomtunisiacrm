@@ -3,6 +3,7 @@ dist/
 build/
 node_modules/.vite/
 .vite/
+*.tsbuildinfo
 .env
 .env.local
 .env.*.local
