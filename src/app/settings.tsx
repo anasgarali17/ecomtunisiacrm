@@ -144,8 +144,9 @@ function AppearancePanel() {
 
 function LanguagePanel() {
   const { lang, setLang } = useI18n()
-  const LANGS: { key: 'fr' | 'ar'; label: string; sub: string }[] = [
+  const LANGS: { key: 'fr' | 'en' | 'ar'; label: string; sub: string }[] = [
     { key: 'fr', label: 'Français',           sub: 'Langue par défaut' },
+    { key: 'en', label: 'English',            sub: 'Interface in English' },
     { key: 'ar', label: 'العربية (Tunisien)', sub: 'Avec dialecte tunisien' },
   ]
   return (

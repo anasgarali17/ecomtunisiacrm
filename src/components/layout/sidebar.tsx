@@ -63,7 +63,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
           'fixed inset-y-0 left-0 z-50 flex flex-col w-64 shrink-0 border-r border-border',
           'transition-transform duration-200 ease-out',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
-          'md:static md:w-60 md:translate-x-0',
+          'md:sticky md:top-0 md:h-screen md:w-60 md:translate-x-0',
         )}
         style={{ background: 'var(--surface)' }}
       >

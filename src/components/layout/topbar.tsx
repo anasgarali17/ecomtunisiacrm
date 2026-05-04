@@ -1,9 +1,9 @@
-import { Search, Sun, Moon, Bell, RefreshCw, Languages, Menu } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Search, Sun, Moon, Bell, RefreshCw, Languages, Menu, Check } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useData } from '@/context/data-context'
-import { useI18n } from '@/context/i18n-context'
+import { useI18n, type Lang } from '@/context/i18n-context'
 
 interface TopbarProps {
   onMenuClick?: () => void
@@ -64,16 +64,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
       <SyncPill />
 
       {/* Actions */}
-      <button
-        onClick={() => setLang(lang === 'fr' ? 'ar' : 'fr')}
-        className="hidden sm:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-semibold transition-colors hover:bg-[var(--surface-2)]"
-        style={{ border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
-        aria-label="Toggle language"
-        title={lang === 'fr' ? 'العربية' : 'Français'}
-      >
-        <Languages size={12} strokeWidth={1.75} />
-        <span className="tabular">{lang === 'fr' ? 'FR' : 'AR'}</span>
-      </button>
+      <LanguageMenu lang={lang} setLang={setLang} />
 
       <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
         <Bell size={16} strokeWidth={1.75} />
@@ -94,6 +85,80 @@ export function Topbar({ onMenuClick }: TopbarProps) {
   )
 }
 
+const LANG_OPTIONS: { key: Lang; code: string; label: string; native: string }[] = [
+  { key: 'fr', code: 'FR', label: 'French',  native: 'Français' },
+  { key: 'en', code: 'EN', label: 'English', native: 'English' },
+  { key: 'ar', code: 'AR', label: 'Arabic',  native: 'العربية' },
+]
+
+function LanguageMenu({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const current = LANG_OPTIONS.find((o) => o.key === lang) ?? LANG_OPTIONS[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onClick = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('mousedown', onClick)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onClick)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={wrapRef} className="relative hidden sm:inline-flex">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-semibold transition-colors hover:bg-[var(--surface-2)]"
+        style={{ border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Change language"
+      >
+        <Languages size={12} strokeWidth={1.75} />
+        <span className="tabular">{current.code}</span>
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1.5 w-44 rounded-lg border shadow-lg overflow-hidden z-40"
+          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
+          {LANG_OPTIONS.map((opt) => {
+            const active = opt.key === lang
+            return (
+              <button
+                key={opt.key}
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => { setLang(opt.key); setOpen(false) }}
+                className="w-full flex items-center justify-between gap-2 px-3 h-9 text-[12px] transition-colors hover:bg-[var(--surface-2)]"
+                style={{ color: active ? 'var(--brand)' : 'var(--text-secondary)', background: active ? 'var(--brand-soft)' : 'transparent' }}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="inline-flex items-center justify-center text-[10px] font-bold tabular w-7 h-5 rounded"
+                        style={{ background: active ? 'var(--brand)' : 'var(--surface-2)', color: active ? '#fff' : 'var(--text-secondary)' }}>
+                    {opt.code}
+                  </span>
+                  <span className="font-medium">{opt.native}</span>
+                </span>
+                {active && <Check size={13} strokeWidth={2.4} />}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SyncPill() {
   const { source, loading, lastSyncAt, error, refresh } = useData()
   const { t, lang } = useI18n()
@@ -109,7 +174,7 @@ function SyncPill() {
   const tooltip = error
     ? `${t('sync.error')} : ${error}`
     : lastSyncAt
-    ? `${t('sync.lastSync')} : ${lastSyncAt.toLocaleTimeString(lang === 'ar' ? 'ar-TN' : 'fr-FR')}`
+    ? `${t('sync.lastSync')} : ${lastSyncAt.toLocaleTimeString(lang === 'ar' ? 'ar-TN' : lang === 'en' ? 'en-US' : 'fr-FR')}`
     : ''
 
   return (
