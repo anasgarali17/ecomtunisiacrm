@@ -1,4 +1,4 @@
-import { Mail, MapPin, Hash, Tag, Package } from 'lucide-react'
+import { Mail, MapPin, Hash, Tag, Package, ArrowLeft } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { safeName, formatDT, timeAgo } from '@/lib/utils'
 import type { Conversation, Order } from '@/types'
@@ -6,6 +6,7 @@ import type { Conversation, Order } from '@/types'
 interface Props {
   conversation: Conversation | null
   orders: Order[]
+  onMobileBack?: () => void
 }
 
 function Row({ icon: Icon, label, value }: { icon: any; label: string; value: React.ReactNode }) {
@@ -20,7 +21,7 @@ function Row({ icon: Icon, label, value }: { icon: any; label: string; value: Re
   )
 }
 
-export function CustomerDetails({ conversation, orders }: Props) {
+export function CustomerDetails({ conversation, orders, onMobileBack }: Props) {
   if (!conversation) {
     return <div className="h-full border-l border-[var(--border)] bg-surface" />
   }
@@ -29,6 +30,20 @@ export function CustomerDetails({ conversation, orders }: Props) {
 
   return (
     <div className="h-full flex flex-col border-l border-[var(--border)] bg-surface overflow-y-auto">
+      {/* Mobile-only back header */}
+      {onMobileBack && (
+        <div className="md:hidden h-14 px-3 flex items-center gap-2 border-b border-[var(--border)] sticky top-0 bg-surface z-10">
+          <button
+            type="button"
+            onClick={onMobileBack}
+            className="flex items-center justify-center size-9 -ml-1 rounded-md hover:bg-[var(--surface-2)] text-foreground"
+            aria-label="Retour"
+          >
+            <ArrowLeft size={18} strokeWidth={1.75} />
+          </button>
+          <div className="text-sm font-semibold text-foreground truncate">Détails du client</div>
+        </div>
+      )}
       {/* Profile */}
       <div className="px-5 pt-6 pb-5 border-b border-[var(--border)] text-center">
         <div

@@ -1,11 +1,15 @@
-import { Search, Sun, Moon, Bell, RefreshCw, Languages } from 'lucide-react'
+import { Search, Sun, Moon, Bell, RefreshCw, Languages, Menu } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useData } from '@/context/data-context'
 import { useI18n } from '@/context/i18n-context'
 
-export function Topbar() {
+interface TopbarProps {
+  onMenuClick?: () => void
+}
+
+export function Topbar({ onMenuClick }: TopbarProps) {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   const { t, lang, setLang } = useI18n()
 
@@ -22,11 +26,21 @@ export function Topbar() {
 
   return (
     <header
-      className="sticky top-0 z-40 h-14 border-b border-border flex items-center px-6 gap-3"
+      className="sticky top-0 z-30 h-14 border-b border-border flex items-center px-3 sm:px-6 gap-2 sm:gap-3"
       style={{ background: 'color-mix(in srgb, var(--bg) 92%, transparent)', backdropFilter: 'blur(8px)' }}
     >
+      {/* Mobile hamburger */}
+      <button
+        type="button"
+        onClick={onMenuClick}
+        className="md:hidden flex items-center justify-center size-9 -ml-1 rounded-md hover:bg-[var(--surface-2)] text-foreground shrink-0"
+        aria-label="Ouvrir le menu"
+      >
+        <Menu size={18} strokeWidth={1.75} />
+      </button>
+
       {/* Search */}
-      <div className="relative flex-1 max-w-md">
+      <div className="relative flex-1 max-w-md min-w-0">
         <Search
           size={15}
           strokeWidth={1.75}

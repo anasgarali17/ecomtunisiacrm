@@ -88,7 +88,7 @@ export default function CustomersPage() {
   const avg = customers.length ? totalRevenue / customers.length : 0
 
   return (
-    <div className="mx-auto max-w-[1440px] px-6 py-8 space-y-6 fade-up">
+    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 space-y-5 sm:space-y-6 fade-up">
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{t('customers.title')}</h1>
         <p className="text-sm text-muted-foreground mt-1">{t('customers.subtitle')}</p>

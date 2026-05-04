@@ -45,7 +45,7 @@ export default function InventoryPage() {
   const avgPrice = products.reduce((s, p) => s + p.price, 0) / Math.max(products.length, 1)
 
   return (
-    <div className="mx-auto max-w-[1440px] px-6 py-8 space-y-6 fade-up">
+    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 space-y-5 sm:space-y-6 fade-up">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{t('inventory.title')}</h1>

@@ -3,7 +3,7 @@ import { Construction } from 'lucide-react'
 
 export function Placeholder({ title, description }: { title: string; description: string }) {
   return (
-    <div className="mx-auto max-w-[1440px] px-6 py-8 fade-up">
+    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 fade-up">
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>

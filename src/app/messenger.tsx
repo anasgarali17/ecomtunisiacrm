@@ -4,12 +4,16 @@ import { MessageThread } from '@/features/messenger/message-thread'
 import { CustomerDetails } from '@/features/messenger/customer-details'
 import { useData } from '@/context/data-context'
 import { safeName } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+
+type MobileView = 'list' | 'thread' | 'details'
 
 export default function MessengerPage() {
   const { conversations: allConversations, messages: allMessages, orders } = useData()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'open' | 'escalated' | 'completed'>('all')
+  const [mobileView, setMobileView] = useState<MobileView>('list')
 
   const filtered = useMemo(() => {
     return allConversations.filter((c) => {
@@ -24,19 +28,39 @@ export default function MessengerPage() {
   const active = allConversations.find((c) => c.id === effectiveActiveId) ?? null
   const threadMessages = active ? allMessages[active.id] ?? [] : []
 
+  const handleSelect = (id: string) => {
+    setActiveId(id)
+    setMobileView('thread')
+  }
+
   return (
-    <div className="h-[calc(100vh-56px)] grid grid-cols-[320px_minmax(0,1fr)_320px]">
-      <ConversationList
-        conversations={filtered}
-        activeId={effectiveActiveId}
-        onSelect={setActiveId}
-        query={query}
-        onQueryChange={setQuery}
-        filter={filter}
-        onFilterChange={setFilter}
-      />
-      <MessageThread conversation={active} messages={threadMessages} />
-      <CustomerDetails conversation={active} orders={orders} />
+    <div className="h-[calc(100vh-56px)] md:grid md:grid-cols-[320px_minmax(0,1fr)_320px]">
+      <div className={cn('h-full', mobileView === 'list' ? 'block' : 'hidden md:block')}>
+        <ConversationList
+          conversations={filtered}
+          activeId={effectiveActiveId}
+          onSelect={handleSelect}
+          query={query}
+          onQueryChange={setQuery}
+          filter={filter}
+          onFilterChange={setFilter}
+        />
+      </div>
+      <div className={cn('h-full', mobileView === 'thread' ? 'block' : 'hidden md:block')}>
+        <MessageThread
+          conversation={active}
+          messages={threadMessages}
+          onMobileBack={() => setMobileView('list')}
+          onMobileShowDetails={() => setMobileView('details')}
+        />
+      </div>
+      <div className={cn('h-full', mobileView === 'details' ? 'block' : 'hidden md:block')}>
+        <CustomerDetails
+          conversation={active}
+          orders={orders}
+          onMobileBack={() => setMobileView('thread')}
+        />
+      </div>
     </div>
   )
 }

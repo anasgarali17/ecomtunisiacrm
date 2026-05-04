@@ -66,7 +66,7 @@ export default function AnalyticsPage() {
   const PIE_COLORS = ['#6366F1', '#3B82F6', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6']
 
   return (
-    <div className="mx-auto max-w-[1440px] px-6 py-8 space-y-6 fade-up">
+    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 space-y-5 sm:space-y-6 fade-up">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{t('analytics.title')}</h1>

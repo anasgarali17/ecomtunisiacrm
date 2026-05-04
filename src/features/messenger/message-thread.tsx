@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Send, Bot, UserCircle2, MoreHorizontal, Phone } from 'lucide-react'
+import { Send, Bot, UserCircle2, MoreHorizontal, Phone, ArrowLeft, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -9,9 +9,11 @@ import type { Conversation, Message } from '@/types'
 interface Props {
   conversation: Conversation | null
   messages: Message[]
+  onMobileBack?: () => void
+  onMobileShowDetails?: () => void
 }
 
-export function MessageThread({ conversation, messages }: Props) {
+export function MessageThread({ conversation, messages, onMobileBack, onMobileShowDetails }: Props) {
   const [draft, setDraft] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -40,32 +42,53 @@ export function MessageThread({ conversation, messages }: Props) {
   return (
     <div className="flex h-full flex-col bg-bg">
       {/* Header */}
-      <div className="h-14 px-5 flex items-center justify-between border-b border-[var(--border)] bg-surface">
-        <div className="flex items-center gap-3">
+      <div className="h-14 px-3 sm:px-5 flex items-center justify-between border-b border-[var(--border)] bg-surface gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          {onMobileBack && (
+            <button
+              type="button"
+              onClick={onMobileBack}
+              className="md:hidden flex items-center justify-center size-9 -ml-1 rounded-md hover:bg-[var(--surface-2)] text-foreground shrink-0"
+              aria-label="Retour"
+            >
+              <ArrowLeft size={18} strokeWidth={1.75} />
+            </button>
+          )}
           <div
-            className="flex items-center justify-center text-[13px] font-semibold text-foreground"
+            className="flex items-center justify-center text-[13px] font-semibold text-foreground shrink-0"
             style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--surface-2)' }}
           >
             {initials(conversation.customerName)}
           </div>
-          <div>
-            <div className="text-sm font-semibold text-foreground">{name}</div>
-            <div className="text-[11px] text-muted-foreground">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-foreground truncate">{name}</div>
+            <div className="text-[11px] text-muted-foreground truncate">
               {conversation.pageName} · {timeAgo(conversation.lastActive)}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {conversation.status === 'escalated' && <Badge tone="rose">Escaladée</Badge>}
-          {conversation.status === 'open' && <Badge tone="emerald" dot>En cours</Badge>}
-          {conversation.status === 'completed' && <Badge tone="neutral">Terminée</Badge>}
-          <Button variant="ghost" size="icon"><Phone size={16} strokeWidth={1.75} /></Button>
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {conversation.status === 'escalated' && <Badge tone="rose" className="hidden sm:inline-flex">Escaladée</Badge>}
+          {conversation.status === 'open' && <Badge tone="emerald" dot className="hidden sm:inline-flex">En cours</Badge>}
+          {conversation.status === 'completed' && <Badge tone="neutral" className="hidden sm:inline-flex">Terminée</Badge>}
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex"><Phone size={16} strokeWidth={1.75} /></Button>
+          {onMobileShowDetails && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              onClick={onMobileShowDetails}
+              aria-label="Détails du client"
+            >
+              <Info size={16} strokeWidth={1.75} />
+            </Button>
+          )}
           <Button variant="ghost" size="icon"><MoreHorizontal size={16} strokeWidth={1.75} /></Button>
         </div>
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
         {messages.map((m) => {
           const isCustomer = m.from === 'customer'
           const isHuman = m.from === 'human'
@@ -79,7 +102,7 @@ export function MessageThread({ conversation, messages }: Props) {
                   {initials(conversation.customerName)}
                 </div>
               )}
-              <div className={cn('max-w-[60%] flex flex-col', isCustomer ? 'items-start' : 'items-end')}>
+              <div className={cn('max-w-[78%] sm:max-w-[60%] flex flex-col', isCustomer ? 'items-start' : 'items-end')}>
                 <div
                   className={cn(
                     'px-3.5 py-2 text-sm leading-relaxed',
@@ -108,7 +131,7 @@ export function MessageThread({ conversation, messages }: Props) {
       </div>
 
       {/* Composer */}
-      <div className="px-5 py-3 border-t border-[var(--border)] bg-surface">
+      <div className="px-3 sm:px-5 py-3 border-t border-[var(--border)] bg-surface">
         <form
           className="flex items-center gap-2"
           onSubmit={(e) => { e.preventDefault(); setDraft('') }}

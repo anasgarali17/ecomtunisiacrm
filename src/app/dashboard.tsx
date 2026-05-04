@@ -18,7 +18,7 @@ export default function DashboardPage() {
   const conversionRate  = totalConversations > 0 ? +((confirmedOrders / totalConversations) * 100).toFixed(1) : 0
   const stats = { confirmedOrders, activeOrders, totalRevenue, totalConversations, conversionRate }
   return (
-    <div className="mx-auto max-w-[1440px] px-6 py-8 space-y-6 fade-up">
+    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 space-y-5 sm:space-y-6 fade-up">
       {/* Page header */}
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
