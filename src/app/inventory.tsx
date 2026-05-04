@@ -15,10 +15,41 @@ const FALLBACK_IMAGES: Record<string, string> = {
   AP3:    'https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?w=400&q=80',
   AP4:    'https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=400&q=80',
   APRO2:  'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=400&q=80',
+  APV2:   'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&q=80',
+  APBLK:  'https://images.unsplash.com/photo-1598331668826-20cecc596b86?w=400&q=80',
+  M10:    'https://images.unsplash.com/photo-1487215078519-e21cc028cb29?w=400&q=80',
+  A9PRO:  'https://images.unsplash.com/photo-1588423771073-b8903fbb85b5?w=400&q=80',
   SWY68:  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80',
-  GSL4K:  'https://images.unsplash.com/photo-1591105327764-4c3ba1c8c1a3?w=400&q=80',
-  CAM360: 'https://images.unsplash.com/photo-1558002038-1055907df827?w=400&q=80',
+  SWKID:  'https://images.unsplash.com/photo-1601121141461-9d6647bca1ed?w=400&q=80',
+  W26:    'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=400&q=80',
+  SUPP:   'https://images.unsplash.com/photo-1611174743420-3d7df880ce32?w=400&q=80',
+  K009:   'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
+  GA03:   'https://images.unsplash.com/photo-1585338447937-7082f8fc763d?w=400&q=80',
+  GSL4K:  'https://images.unsplash.com/photo-1580327344181-c1163234e5a0?w=400&q=80',
+  CAM360: 'https://images.unsplash.com/photo-1545239351-1141bd82e8a6?w=400&q=80',
+  H2O:    'https://images.unsplash.com/photo-1561336313-0bd5e0b27ec8?w=400&q=80',
 }
+
+const CATEGORY_FALLBACK: Record<string, string> = {
+  Earphones:    'https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=400&q=80',
+  Smartwatches: 'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=400&q=80',
+  Accessories:  'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
+  Gaming:       'https://images.unsplash.com/photo-1580327344181-c1163234e5a0?w=400&q=80',
+  'Smart Home': 'https://images.unsplash.com/photo-1558002038-1055907df827?w=400&q=80',
+}
+
+const CATEGORY_COLOR: Record<string, { solid: string; tint: string; text: string; border: string }> = {
+  all:          { solid: '#6366F1', tint: '#EEF2FF', text: '#4338CA', border: '#C7D2FE' },
+  Earphones:    { solid: '#EC4899', tint: '#FDF2F8', text: '#BE185D', border: '#FBCFE8' },
+  Smartwatches: { solid: '#0EA5E9', tint: '#F0F9FF', text: '#0369A1', border: '#BAE6FD' },
+  Accessories:  { solid: '#F59E0B', tint: '#FFFBEB', text: '#B45309', border: '#FDE68A' },
+  Gaming:       { solid: '#8B5CF6', tint: '#F5F3FF', text: '#6D28D9', border: '#DDD6FE' },
+  'Smart Home': { solid: '#10B981', tint: '#ECFDF5', text: '#047857', border: '#A7F3D0' },
+}
+const DEFAULT_CAT_COLOR = { solid: '#64748B', tint: '#F1F5F9', text: '#334155', border: '#CBD5E1' }
+
+const isValidImageUrl = (s: string | null | undefined): s is string =>
+  typeof s === 'string' && /^(https?:|data:image\/|blob:|\/)/.test(s)
 
 export default function InventoryPage() {
   const { t } = useI18n()
@@ -76,31 +107,26 @@ export default function InventoryPage() {
             />
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              onClick={() => setCat('all')}
-              className={cn(
-                'h-8 px-3 rounded-md text-xs font-medium transition-colors',
-                cat === 'all'
-                  ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-[var(--surface-2)]',
-              )}
-            >
-              Toutes
-            </button>
-            {categories.map((c) => (
-              <button
-                key={c}
-                onClick={() => setCat(c)}
-                className={cn(
-                  'h-8 px-3 rounded-md text-xs font-medium transition-colors',
-                  cat === c
-                    ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-[var(--surface-2)]',
-                )}
-              >
-                {c}
-              </button>
-            ))}
+            {(['all', ...categories] as string[]).map((c) => {
+              const col = CATEGORY_COLOR[c] || DEFAULT_CAT_COLOR
+              const active = cat === c
+              return (
+                <button
+                  key={c}
+                  onClick={() => setCat(c as 'all' | string)}
+                  onMouseEnter={(e) => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = col.border }}
+                  onMouseLeave={(e) => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = col.tint }}
+                  className="h-8 px-3 rounded-md text-xs font-semibold transition-colors"
+                  style={
+                    active
+                      ? { background: col.solid, color: '#FFFFFF', border: `1px solid ${col.solid}`, boxShadow: `0 1px 2px ${col.solid}40` }
+                      : { background: col.tint, color: col.text, border: `1px solid ${col.border}` }
+                  }
+                >
+                  {c === 'all' ? 'Toutes' : c}
+                </button>
+              )
+            })}
           </div>
         </CardContent>
       </Card>
@@ -113,7 +139,11 @@ export default function InventoryPage() {
             const discount = p.originalPrice && p.originalPrice > p.price
               ? Math.round((1 - p.price / p.originalPrice) * 100)
               : 0
-            const imgSrc = p.image || FALLBACK_IMAGES[p.sku] || null
+            const imgSrc =
+              (isValidImageUrl(p.image) ? p.image : null)
+              || FALLBACK_IMAGES[p.sku]
+              || CATEGORY_FALLBACK[p.category]
+              || null
             return (
               <Card
                 key={p.id}

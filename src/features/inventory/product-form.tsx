@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { X, Save, Trash2, ImageIcon, Loader2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { X, Save, Trash2, ImageIcon, Loader2, Upload } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -33,7 +33,35 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
   const [form, setForm] = useState<FormState>(EMPTY)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Veuillez choisir un fichier image.')
+      return
+    }
+    const MAX_BYTES = 2 * 1024 * 1024
+    if (file.size > MAX_BYTES) {
+      setError('Image trop grande (max 2 Mo). Choisissez une image plus petite.')
+      return
+    }
+    setError(null)
+    setUploading(true)
+    const reader = new FileReader()
+    reader.onload = () => {
+      update('image_url', String(reader.result))
+      setUploading(false)
+    }
+    reader.onerror = () => {
+      setError('Échec de la lecture du fichier.')
+      setUploading(false)
+    }
+    reader.readAsDataURL(file)
+  }
 
   useEffect(() => {
     if (product) {
@@ -138,15 +166,17 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
 
         <form onSubmit={handleSave}>
           <CardContent className="space-y-4">
-            {/* Image preview */}
+            {/* Image: file upload or URL */}
             <div className="space-y-2">
-              <label className="text-xs font-medium text-foreground">Image (URL)</label>
+              <label className="text-xs font-medium text-foreground">Image du produit</label>
               <div className="flex items-start gap-3">
                 <div
                   className="shrink-0 rounded-lg border border-[var(--border)] flex items-center justify-center overflow-hidden"
                   style={{ width: 88, height: 88, background: 'var(--surface-2)' }}
                 >
-                  {form.image_url ? (
+                  {uploading ? (
+                    <Loader2 size={20} className="animate-spin text-muted-foreground" />
+                  ) : form.image_url ? (
                     <img
                       src={form.image_url}
                       alt=""
@@ -157,12 +187,35 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
                     <ImageIcon size={20} className="text-muted-foreground" />
                   )}
                 </div>
-                <Input
-                  value={form.image_url}
-                  onChange={(e) => update('image_url', e.target.value)}
-                  placeholder="https://exemple.com/produit.jpg"
-                  className="flex-1 font-mono text-xs"
-                />
+                <div className="flex-1 space-y-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={onPickFile}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    className="w-full justify-center"
+                  >
+                    <Upload size={14} strokeWidth={1.75} />
+                    {uploading ? 'Lecture…' : 'Importer depuis le PC'}
+                  </Button>
+                  <Input
+                    value={form.image_url.startsWith('data:') ? '' : form.image_url}
+                    onChange={(e) => update('image_url', e.target.value)}
+                    placeholder="…ou collez une URL d'image"
+                    className="font-mono text-xs"
+                  />
+                  {form.image_url.startsWith('data:') && (
+                    <p className="text-[11px] text-muted-foreground">Image importée depuis votre PC.</p>
+                  )}
+                </div>
               </div>
             </div>
 
