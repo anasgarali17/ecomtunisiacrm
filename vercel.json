@@ -1,5 +1,7 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/data-deletion", "destination": "/data-deletion.html" },
+    { "source": "/((?!privacy|data-deletion|assets|.*\\..*).*)", "destination": "/index.html" }
   ]
 }
