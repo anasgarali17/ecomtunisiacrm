@@ -17,6 +17,7 @@ export interface Order {
 export interface Conversation {
   id: string
   psid: string
+  pageId: string | null
   customerName: string | null
   pageName: string | null
   status: 'open' | 'escalated' | 'human' | 'completed'
@@ -35,6 +36,7 @@ export interface Message {
 
 export interface Product {
   id: string
+  pageId: string | null
   sku: string
   name: string
   category: string
