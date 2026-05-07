@@ -15,12 +15,12 @@ export const stats: DashboardStats = {
 }
 
 export const conversations: Conversation[] = [
-  { id: 'c1', psid: '700001', customerName: 'Youssef Ben Ali',  pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'slm nheb airpods',                       lastActive: ts(0, 5),  tags: ['order_inquiry'] },
-  { id: 'c2', psid: '700002', customerName: 'Sarra Mansouri',   pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'chniya 3andkom?',                        lastActive: ts(0, 15), tags: [] },
-  { id: 'c3', psid: '700003', customerName: 'Mohamed Trabelsi', pageName: 'Mobile City Sousse', status: 'escalated', lastMessage: 'commande mte3i ma wasletch',             lastActive: ts(1),     tags: ['complaint'] },
-  { id: 'c4', psid: '700004', customerName: 'Rim Khelifi',      pageName: 'Mobile City Sousse', status: 'completed', lastMessage: 'merci, bien recu',                        lastActive: ts(2, 30), tags: ['order_completed'] },
-  { id: 'c5', psid: '700005', customerName: 'Ahmed Bouazizi',   pageName: 'Mobile City Sfax',   status: 'open',      lastMessage: 'b9adeh smartwatch m3a livraison?',       lastActive: ts(0, 30), tags: ['price_inquiry'] },
-  { id: 'c6', psid: '700006', customerName: null,                pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'slm',                                     lastActive: ts(0, 2),  tags: [] },
+  { id: 'c1', psid: '700001', pageId: null, customerName: 'Youssef Ben Ali',  pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'slm nheb airpods',                       lastActive: ts(0, 5),  tags: ['order_inquiry'] },
+  { id: 'c2', psid: '700002', pageId: null, customerName: 'Sarra Mansouri',   pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'chniya 3andkom?',                        lastActive: ts(0, 15), tags: [] },
+  { id: 'c3', psid: '700003', pageId: null, customerName: 'Mohamed Trabelsi', pageName: 'Mobile City Sousse', status: 'escalated', lastMessage: 'commande mte3i ma wasletch',             lastActive: ts(1),     tags: ['complaint'] },
+  { id: 'c4', psid: '700004', pageId: null, customerName: 'Rim Khelifi',      pageName: 'Mobile City Sousse', status: 'completed', lastMessage: 'merci, bien recu',                        lastActive: ts(2, 30), tags: ['order_completed'] },
+  { id: 'c5', psid: '700005', pageId: null, customerName: 'Ahmed Bouazizi',   pageName: 'Mobile City Sfax',   status: 'open',      lastMessage: 'b9adeh smartwatch m3a livraison?',       lastActive: ts(0, 30), tags: ['price_inquiry'] },
+  { id: 'c6', psid: '700006', pageId: null, customerName: null,                pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'slm',                                     lastActive: ts(0, 2),  tags: [] },
 ]
 
 export const orders: Order[] = [
@@ -64,12 +64,12 @@ export const messages: Record<string, Message[]> = {
 }
 
 export const products: Product[] = [
-  { id: '1',  sku: 'AP3',    name: 'Airpods 3',                    category: 'Earphones',    price: 29,    originalPrice: 49,    inStock: true,  image: null },
-  { id: '2',  sku: 'AP4',    name: 'Airpods 4',                    category: 'Earphones',    price: 29,    originalPrice: 49,    inStock: true,  image: null },
-  { id: '3',  sku: 'APRO2',  name: 'Airpods Pro 2 ANC',            category: 'Earphones',    price: 25,    originalPrice: 39,    inStock: true,  image: null },
-  { id: '4',  sku: 'SWY68',  name: 'Smartwatch Y68',               category: 'Smartwatches', price: 17.9,  originalPrice: 49,    inStock: true,  image: null },
-  { id: '5',  sku: 'GSL4K',  name: 'Console Game Stick Lite 4K',   category: 'Gaming',       price: 79,    originalPrice: 129,   inStock: true,  image: null },
-  { id: '6',  sku: 'CAM360', name: 'Ampoule Camera 360 1080P',     category: 'Smart Home',   price: 45,    originalPrice: 49,    inStock: true,  image: null },
+  { id: '1',  pageId: null, sku: 'AP3',    name: 'Airpods 3',                    category: 'Earphones',    price: 29,    originalPrice: 49,    inStock: true,  image: null },
+  { id: '2',  pageId: null, sku: 'AP4',    name: 'Airpods 4',                    category: 'Earphones',    price: 29,    originalPrice: 49,    inStock: true,  image: null },
+  { id: '3',  pageId: null, sku: 'APRO2',  name: 'Airpods Pro 2 ANC',            category: 'Earphones',    price: 25,    originalPrice: 39,    inStock: true,  image: null },
+  { id: '4',  pageId: null, sku: 'SWY68',  name: 'Smartwatch Y68',               category: 'Smartwatches', price: 17.9,  originalPrice: 49,    inStock: true,  image: null },
+  { id: '5',  pageId: null, sku: 'GSL4K',  name: 'Console Game Stick Lite 4K',   category: 'Gaming',       price: 79,    originalPrice: 129,   inStock: true,  image: null },
+  { id: '6',  pageId: null, sku: 'CAM360', name: 'Ampoule Camera 360 1080P',     category: 'Smart Home',   price: 45,    originalPrice: 49,    inStock: true,  image: null },
 ]
 
 // Top products by sales (for dashboard chart)

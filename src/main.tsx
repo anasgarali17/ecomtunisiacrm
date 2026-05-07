@@ -17,6 +17,8 @@ import SandboxPage from '@/app/sandbox'
 import SettingsPage from '@/app/settings'
 import DatabasePage from '@/app/database'
 import MapPage from '@/app/map'
+import PrivacyPage from '@/app/privacy'
+import DataDeletionPage from '@/app/data-deletion'
 import '@/styles/globals.css'
 
 // Restore theme: 'light' | 'dark' | 'cafe' | 'cafe-dark' | 'sakura' | 'sakura-dark' | 'system'
@@ -35,6 +37,8 @@ createRoot(document.getElementById('root')!).render(
       <LanguageProvider>
       <DataProvider>
       <Routes>
+        <Route path="/privacy"       element={<PrivacyPage />} />
+        <Route path="/data-deletion" element={<DataDeletionPage />} />
         <Route element={<AppShell />}>
           <Route path="/"           element={<DashboardPage />} />
           <Route path="/messenger"  element={<MessengerPage />} />
