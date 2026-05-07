@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useI18n } from '@/context/i18n-context'
-import { AlertTriangle, MessageSquareWarning, Clock, ArrowRight } from 'lucide-react'
+import { AlertTriangle, MessageSquareWarning, Clock, ArrowRight, Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { cn, safeName, initials, timeAgo } from '@/lib/utils'
 import { useData } from '@/context/data-context'
 import { KpiCard } from '@/components/ui/kpi-card'
+import { supabase, hasSupabase } from '@/lib/supabase'
 import type { Conversation } from '@/types'
 
 type Severity = 'critical' | 'warning' | 'info'
@@ -45,6 +46,15 @@ function buildAlerts(convs: Conversation[]): Alert[] {
         conversation: c,
         raisedAt: c.lastActive,
       })
+    } else if (c.status === 'human') {
+      out.push({
+        id: `a-${c.id}`,
+        severity: 'warning',
+        title: 'Conversation prise en charge',
+        reason: 'Vous gérez cette conversation — marquez-la comme résolue pour rendre la main au bot.',
+        conversation: c,
+        raisedAt: c.lastActive,
+      })
     } else if (c.tags.includes('price_inquiry')) {
       out.push({
         id: `a-${c.id}`,
@@ -66,6 +76,17 @@ function buildAlerts(convs: Conversation[]): Alert[] {
     }
   }
   return out
+}
+
+async function resolveConversation(psid: string): Promise<string | null> {
+  if (!hasSupabase) return 'Supabase non configuré'
+  const results = await Promise.all([
+    supabase!.from('escalated_psids').delete().eq('psid', psid),
+    supabase!.from('ai_conversations').delete().eq('psid', psid),
+    supabase!.from('order_extractions').delete().eq('psid', psid),
+  ])
+  const firstErr = results.find((r) => r.error)?.error
+  return firstErr?.message ?? null
 }
 
 export default function AlertsPage() {
@@ -152,6 +173,28 @@ export default function AlertsPage() {
 function AlertRow({ alert }: { alert: Alert }) {
   const c = alert.conversation
   const tone = SEVERITY_TONE[alert.severity]
+  const [resolving, setResolving] = useState(false)
+  const [resolveError, setResolveError] = useState<string | null>(null)
+  const canResolve = c.status === 'escalated' || c.status === 'human'
+
+  const onResolve = async () => {
+    if (resolving) return
+    const ok = window.confirm(
+      `Résoudre et supprimer la conversation avec ${safeName(c.customerName)} ?\n\n` +
+      `Les données seront supprimées de:\n` +
+      `• ai_conversations\n` +
+      `• escalated_psids\n` +
+      `• order_extractions\n\n` +
+      `Cette action est irréversible.`,
+    )
+    if (!ok) return
+    setResolving(true)
+    setResolveError(null)
+    const err = await resolveConversation(c.psid)
+    setResolving(false)
+    if (err) setResolveError(err)
+  }
+
   return (
     <li className="px-5 py-4 flex items-start gap-4 hover:bg-[var(--surface-2)] transition-colors">
       {/* Severity bar */}
@@ -183,15 +226,33 @@ function AlertRow({ alert }: { alert: Alert }) {
           <span>{timeAgo(alert.raisedAt)}</span>
         </div>
         <p className="text-xs text-muted-foreground mt-2 italic truncate">« {c.lastMessage} »</p>
+        {resolveError && (
+          <p className="text-xs mt-2" style={{ color: 'var(--danger)' }}>{resolveError}</p>
+        )}
       </div>
 
-      {/* Action */}
-      <Button asChild variant="outline" size="sm" className="shrink-0">
-        <Link to="/messenger">
-          Ouvrir
-          <ArrowRight size={14} strokeWidth={1.75} className="ml-1" />
-        </Link>
-      </Button>
+      {/* Actions */}
+      <div className="flex items-center gap-2 shrink-0">
+        {canResolve && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onResolve}
+            disabled={resolving}
+            title="Marquer comme résolu et rendre la main au bot"
+          >
+            <Check size={14} strokeWidth={1.75} className="mr-1" />
+            {resolving ? 'En cours…' : 'Résoudre'}
+          </Button>
+        )}
+        <Button asChild variant="outline" size="sm">
+          <Link to="/messenger">
+            Ouvrir
+            <ArrowRight size={14} strokeWidth={1.75} className="ml-1" />
+          </Link>
+        </Button>
+      </div>
     </li>
   )
 }

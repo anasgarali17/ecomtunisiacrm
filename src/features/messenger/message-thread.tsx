@@ -1,9 +1,17 @@
 import { useState, useRef, useEffect } from 'react'
-import { Send, Bot, UserCircle2, MoreHorizontal, Phone, ArrowLeft, Info } from 'lucide-react'
+import { Send, Bot, UserCircle2, MoreHorizontal, Phone, ArrowLeft, Info, Trash2, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { cn, safeName, initials, timeAgo } from '@/lib/utils'
+import { supabase, hasSupabase } from '@/lib/supabase'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import type { Conversation, Message } from '@/types'
 
 interface Props {
@@ -15,11 +23,109 @@ interface Props {
 
 export function MessageThread({ conversation, messages, onMobileBack, onMobileShowDetails }: Props) {
   const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
+  const [pending, setPending] = useState<Message[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Drop optimistic items once the same text shows up in real messages.
+  // Only depends on `messages` so adding to pending doesn't re-trigger.
+  useEffect(() => {
+    setPending((prev) =>
+      prev.filter((p) => !messages.some((m) => m.from === 'human' && m.text === p.text)),
+    )
+  }, [messages])
+
+  // Reset optimistic queue when switching conversations
+  useEffect(() => { setPending([]) }, [conversation?.id])
+
+  const sendMessage = async () => {
+    const text = draft.trim()
+    if (!text || !conversation || sending) return
+    if (!hasSupabase) {
+      setSendError('Supabase non configuré')
+      return
+    }
+    if (!conversation.pageId) {
+      setSendError('Page introuvable pour cette conversation')
+      return
+    }
+    setSendError(null)
+
+    // Optimistic insert + clear input immediately
+    const tempId = `pending-${Date.now()}`
+    const optimistic: Message = {
+      id: tempId,
+      conversationId: conversation.id,
+      from: 'human',
+      text,
+      at: new Date().toISOString(),
+    }
+    setPending((prev) => [...prev, optimistic])
+    setDraft('')
+
+    setSending(true)
+    const { data, error } = await supabase!.rpc('send_human_message', {
+      p_psid: conversation.psid,
+      p_page_id: conversation.pageId,
+      p_text: text,
+    })
+    setSending(false)
+
+    if (error) {
+      setSendError(error.message)
+      setPending((prev) => prev.filter((p) => p.id !== tempId))
+      setDraft(text)
+      return
+    }
+    if (data && (data as any).ok === false) {
+      setSendError((data as any).error ?? 'Échec de l\'envoi')
+      setPending((prev) => prev.filter((p) => p.id !== tempId))
+      setDraft(text)
+      return
+    }
+  }
+
+  const pendingForThis = conversation
+    ? pending.filter((p) => !messages.some((m) => m.from === 'human' && m.text === p.text))
+    : []
+  const allMessages: Message[] = conversation ? [...messages, ...pendingForThis] : messages
+  const pendingIds = new Set(pendingForThis.map((p) => p.id))
+
+  const openInMessenger = () => {
+    if (!conversation?.pageId) return
+    const url = `https://business.facebook.com/latest/inbox?asset_id=${conversation.pageId}`
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  const deleteConversation = async () => {
+    if (!conversation || !hasSupabase) return
+    const ok = window.confirm(
+      `Supprimer définitivement la conversation avec ${safeName(conversation.customerName)} ?\n\n` +
+      `Les données seront supprimées de:\n` +
+      `• ai_conversations\n` +
+      `• escalated_psids\n` +
+      `• order_extractions\n\n` +
+      `Cette action est irréversible.`,
+    )
+    if (!ok) return
+
+    const psid = conversation.psid
+    const tasks = [
+      supabase!.from('escalated_psids').delete().eq('psid', psid),
+      supabase!.from('ai_conversations').delete().eq('psid', psid),
+      supabase!.from('order_extractions').delete().eq('psid', psid),
+    ]
+    const results = await Promise.all(tasks)
+    const firstErr = results.find((r) => r.error)?.error
+    if (firstErr) {
+      window.alert(`Échec de la suppression: ${firstErr.message}`)
+    }
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [conversation?.id, messages.length])
+  }, [conversation?.id, allMessages.length])
 
   if (!conversation) {
     return (
@@ -71,7 +177,17 @@ export function MessageThread({ conversation, messages, onMobileBack, onMobileSh
           {conversation.status === 'escalated' && <Badge tone="rose" className="hidden sm:inline-flex">Escaladée</Badge>}
           {conversation.status === 'open' && <Badge tone="emerald" dot className="hidden sm:inline-flex">En cours</Badge>}
           {conversation.status === 'completed' && <Badge tone="neutral" className="hidden sm:inline-flex">Terminée</Badge>}
-          <Button variant="ghost" size="icon" className="hidden sm:inline-flex"><Phone size={16} strokeWidth={1.75} /></Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden sm:inline-flex"
+            onClick={openInMessenger}
+            disabled={!conversation.pageId}
+            title="Ouvrir dans Facebook Business Suite (pour appeler)"
+            aria-label="Appeler via Messenger"
+          >
+            <Phone size={16} strokeWidth={1.75} />
+          </Button>
           {onMobileShowDetails && (
             <Button
               variant="ghost"
@@ -83,72 +199,130 @@ export function MessageThread({ conversation, messages, onMobileBack, onMobileSh
               <Info size={16} strokeWidth={1.75} />
             </Button>
           )}
-          <Button variant="ghost" size="icon"><MoreHorizontal size={16} strokeWidth={1.75} /></Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Plus d'options">
+                <MoreHorizontal size={16} strokeWidth={1.75} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={openInMessenger} disabled={!conversation.pageId}>
+                <ExternalLink size={14} strokeWidth={1.75} className="mr-2" />
+                Ouvrir dans Messenger
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={(e) => { e.preventDefault(); void deleteConversation() }}
+                style={{ color: 'var(--danger)' }}
+              >
+                <Trash2 size={14} strokeWidth={1.75} className="mr-2" />
+                Supprimer la conversation
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
-        {messages.map((m) => {
-          const isCustomer = m.from === 'customer'
-          const isHuman = m.from === 'human'
-          return (
-            <div key={m.id} className={cn('flex gap-2', isCustomer ? 'justify-start' : 'justify-end')}>
-              {isCustomer && (
-                <div
-                  className="shrink-0 flex items-center justify-center text-[11px] font-semibold text-foreground self-end"
-                  style={{ width: 28, height: 28, borderRadius: 999, background: 'var(--surface-2)' }}
-                >
-                  {initials(conversation.customerName)}
-                </div>
-              )}
-              <div className={cn('max-w-[78%] sm:max-w-[60%] flex flex-col', isCustomer ? 'items-start' : 'items-end')}>
-                <div
-                  className={cn(
-                    'px-3.5 py-2 text-sm leading-relaxed',
-                    isCustomer ? 'bg-surface text-foreground rounded-2xl rounded-bl-md border border-[var(--border)]' : '',
+        {(() => {
+          const handoffIdx = allMessages.findIndex((m) => /HUMAN_SUPPORT_REQUIRED/i.test(m.text))
+          return allMessages.map((m, i) => {
+            const isCustomer = m.from === 'customer'
+            const isHuman = m.from === 'human'
+            const isPending = pendingIds.has(m.id)
+            const showDivider = handoffIdx >= 0 && i === handoffIdx + 1
+            return (
+              <div key={m.id} className="space-y-4">
+                {showDivider && (
+                  <div className="flex items-center gap-3 my-2 select-none" aria-label="Reprise par un agent">
+                    <div className="flex-1 h-px bg-[var(--border)]" />
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Pris en charge par un agent
+                    </span>
+                    <div className="flex-1 h-px bg-[var(--border)]" />
+                  </div>
+                )}
+                <div className={cn('flex gap-2', isCustomer ? 'justify-start' : 'justify-end')}>
+                  {isCustomer && (
+                    <div
+                      className="shrink-0 flex items-center justify-center text-[11px] font-semibold text-foreground self-end"
+                      style={{ width: 28, height: 28, borderRadius: 999, background: 'var(--surface-2)' }}
+                    >
+                      {initials(conversation.customerName)}
+                    </div>
                   )}
-                  style={
-                    isCustomer
-                      ? undefined
-                      : {
-                          background: isHuman ? 'var(--purple-bg)' : 'var(--brand)',
-                          color: isHuman ? 'var(--purple-fg)' : '#fff',
-                          borderRadius: '16px 16px 4px 16px',
-                        }
-                  }
-                >
-                  {m.text}
-                </div>
-                <div className="flex items-center gap-1 mt-1 px-1 text-[10px] text-muted-foreground">
-                  {!isCustomer && (isHuman ? <UserCircle2 size={10} /> : <Bot size={10} />)}
-                  <span>{!isCustomer && (isHuman ? 'Agent · ' : 'Bot · ')}{timeAgo(m.at)}</span>
+                  <div className={cn('max-w-[78%] sm:max-w-[60%] flex flex-col', isCustomer ? 'items-start' : 'items-end')}>
+                    <div
+                      className={cn(
+                        'px-3.5 py-2 text-sm leading-relaxed transition-opacity',
+                        isCustomer ? 'bg-surface text-foreground rounded-2xl rounded-bl-md border border-[var(--border)]' : '',
+                      )}
+                      style={
+                        isCustomer
+                          ? undefined
+                          : {
+                              background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+                              color: '#fff',
+                              borderRadius: '18px 18px 4px 18px',
+                              boxShadow: '0 1px 2px rgba(0, 120, 255, 0.18)',
+                              opacity: isPending ? 0.7 : 1,
+                            }
+                      }
+                    >
+                      {m.text}
+                    </div>
+                    <div className="flex items-center gap-1 mt-1 px-1 text-[10px] text-muted-foreground">
+                      {!isCustomer && (isHuman ? <UserCircle2 size={10} /> : <Bot size={10} />)}
+                      <span>
+                        {!isCustomer && (isHuman ? 'Agent · ' : 'Bot · ')}
+                        {isPending ? 'Envoi…' : timeAgo(m.at)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })
+        })()}
       </div>
 
       {/* Composer */}
       <div className="px-3 sm:px-5 py-3 border-t border-[var(--border)] bg-surface">
         <form
           className="flex items-center gap-2"
-          onSubmit={(e) => { e.preventDefault(); setDraft('') }}
+          onSubmit={(e) => { e.preventDefault(); void sendMessage() }}
         >
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Écrire un message…"
+            placeholder={sending ? 'Envoi…' : 'Écrire un message…'}
+            disabled={sending}
             className="flex-1"
           />
-          <Button type="submit" size="icon" disabled={!draft.trim()}>
+          <Button
+            type="submit"
+            size="icon"
+            disabled={!draft.trim() || sending}
+            style={
+              draft.trim() && !sending
+                ? {
+                    background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+                    color: '#fff',
+                    border: 'none',
+                  }
+                : undefined
+            }
+          >
             <Send size={16} strokeWidth={1.75} />
           </Button>
         </form>
         <div className="flex items-center justify-between mt-2 px-1">
-          <span className="text-[11px] text-muted-foreground">Le bot répond automatiquement. Prendre la main pour escalader.</span>
-          <button className="text-[11px] font-medium text-[var(--brand)] hover:underline">Prendre la main</button>
+          <span className={cn('text-[11px]', sendError ? 'text-[var(--danger)]' : 'text-muted-foreground')}>
+            {sendError ?? (conversation.status === 'human'
+              ? 'Vous gérez cette conversation.'
+              : 'Le bot répond automatiquement. Envoyez un message pour prendre la main.')}
+          </span>
         </div>
       </div>
     </div>

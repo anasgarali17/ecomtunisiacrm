@@ -1,8 +1,10 @@
-import { Search } from 'lucide-react'
+import { Search, Facebook, ChevronDown } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { cn, safeName, initials, timeAgo } from '@/lib/utils'
 import type { Conversation } from '@/types'
+
+interface PageOption { id: string; name: string }
 
 interface Props {
   conversations: Conversation[]
@@ -12,6 +14,9 @@ interface Props {
   onQueryChange: (q: string) => void
   filter: 'all' | 'open' | 'escalated' | 'completed'
   onFilterChange: (f: 'all' | 'open' | 'escalated' | 'completed') => void
+  pages: PageOption[]
+  pageFilter: string | 'all'
+  onPageFilterChange: (id: string | 'all') => void
 }
 
 const FILTERS: { key: Props['filter']; label: string }[] = [
@@ -30,7 +35,11 @@ const STATUS_DOT: Record<Conversation['status'], string> = {
 
 export function ConversationList({
   conversations, activeId, onSelect, query, onQueryChange, filter, onFilterChange,
+  pages, pageFilter, onPageFilterChange,
 }: Props) {
+  const selectedPageName = pageFilter === 'all'
+    ? 'Toutes les pages'
+    : pages.find((p) => p.id === pageFilter)?.name ?? 'Page inconnue'
   return (
     <div className="flex h-full flex-col border-r border-[var(--border)] bg-surface">
       {/* Header */}
@@ -39,6 +48,31 @@ export function ConversationList({
           <h2 className="text-[15px] font-semibold tracking-tight text-foreground">Messenger</h2>
           <p className="text-xs text-muted-foreground mt-0.5">{conversations.length} conversations</p>
         </div>
+        {pages.length > 0 && (
+          <div className="relative">
+            <Facebook
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--blue-fg)] pointer-events-none"
+              size={14}
+              strokeWidth={1.75}
+            />
+            <select
+              value={pageFilter}
+              onChange={(e) => onPageFilterChange(e.target.value as string | 'all')}
+              className="appearance-none w-full h-9 pl-9 pr-9 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-sm text-foreground hover:border-[var(--border-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)] focus:ring-offset-0 truncate"
+              title={selectedPageName}
+            >
+              <option value="all">Toutes les pages ({pages.length})</option>
+              {pages.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <ChevronDown
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+              size={14}
+              strokeWidth={1.75}
+            />
+          </div>
+        )}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} strokeWidth={1.75} />
           <Input
@@ -73,48 +107,66 @@ export function ConversationList({
             Aucune conversation.
           </div>
         )}
-        {conversations.map((c) => {
-          const name = safeName(c.customerName)
-          const active = c.id === activeId
+        {(() => {
+          const escalated = conversations.filter((c) => c.status === 'escalated')
+          const others    = conversations.filter((c) => c.status !== 'escalated')
+          const renderRow = (c: typeof conversations[number]) => {
+            const name = safeName(c.customerName)
+            const active = c.id === activeId
+            return (
+              <button
+                key={c.id}
+                onClick={() => onSelect(c.id)}
+                className={cn(
+                  'w-full text-left flex items-start gap-3 px-4 py-3 border-b border-[var(--border)] transition-colors',
+                  active ? '' : 'hover:bg-[var(--surface-2)]',
+                )}
+                style={active ? { background: 'rgba(0, 120, 255, 0.08)' } : undefined}
+              >
+                <div className="relative shrink-0">
+                  <div
+                    className="flex items-center justify-center text-[13px] font-semibold text-foreground"
+                    style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--surface-2)' }}
+                  >
+                    {initials(c.customerName)}
+                  </div>
+                  <span
+                    className="absolute bottom-0 right-0"
+                    style={{
+                      width: 9, height: 9, borderRadius: 999,
+                      background: STATUS_DOT[c.status],
+                      boxShadow: '0 0 0 2px var(--surface)',
+                    }}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground truncate">{name}</span>
+                    <span className="text-[11px] text-muted-foreground shrink-0 tabular">{timeAgo(c.lastActive)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">{c.lastMessage}</p>
+                  <div className="flex items-center gap-1.5 mt-1.5">
+                    <Badge tone="neutral" className="text-[10px] py-0 h-[18px]">{c.pageName}</Badge>
+                    {c.status === 'escalated' && <Badge tone="rose" className="text-[10px] py-0 h-[18px]">Escaladée</Badge>}
+                  </div>
+                </div>
+              </button>
+            )
+          }
           return (
-            <button
-              key={c.id}
-              onClick={() => onSelect(c.id)}
-              className={cn(
-                'w-full text-left flex items-start gap-3 px-4 py-3 border-b border-[var(--border)] transition-colors',
-                active ? 'bg-[var(--brand-soft)]' : 'hover:bg-[var(--surface-2)]',
-              )}
-            >
-              <div className="relative shrink-0">
+            <>
+              {others.map(renderRow)}
+              {escalated.length > 0 && others.length > 0 && (
                 <div
-                  className="flex items-center justify-center text-[13px] font-semibold text-foreground"
-                  style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--surface-2)' }}
-                >
-                  {initials(c.customerName)}
-                </div>
-                <span
-                  className="absolute bottom-0 right-0"
-                  style={{
-                    width: 9, height: 9, borderRadius: 999,
-                    background: STATUS_DOT[c.status],
-                    boxShadow: '0 0 0 2px var(--surface)',
-                  }}
+                  aria-hidden
+                  className="h-2"
+                  style={{ background: 'var(--surface-2)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}
                 />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-foreground truncate">{name}</span>
-                  <span className="text-[11px] text-muted-foreground shrink-0 tabular">{timeAgo(c.lastActive)}</span>
-                </div>
-                <p className="text-xs text-muted-foreground truncate mt-0.5">{c.lastMessage}</p>
-                <div className="flex items-center gap-1.5 mt-1.5">
-                  <Badge tone="neutral" className="text-[10px] py-0 h-[18px]">{c.pageName}</Badge>
-                  {c.status === 'escalated' && <Badge tone="rose" className="text-[10px] py-0 h-[18px]">Escaladée</Badge>}
-                </div>
-              </div>
-            </button>
+              )}
+              {escalated.map(renderRow)}
+            </>
           )
-        })}
+        })()}
       </div>
     </div>
   )

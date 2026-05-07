@@ -9,20 +9,36 @@ import { cn } from '@/lib/utils'
 type MobileView = 'list' | 'thread' | 'details'
 
 export default function MessengerPage() {
-  const { conversations: allConversations, messages: allMessages, orders } = useData()
+  const { conversations: allConversations, messages: allMessages, orders, pages: connectedPages } = useData()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'open' | 'escalated' | 'completed'>('all')
+  const [pageFilter, setPageFilter] = useState<string | 'all'>('all')
   const [mobileView, setMobileView] = useState<MobileView>('list')
+
+  const pages = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of connectedPages) {
+      map.set(p.id, p.name)
+    }
+    for (const c of allConversations) {
+      if (c.pageId && !map.has(c.pageId)) {
+        map.set(c.pageId, c.pageName ?? `Page ${c.pageId.slice(-6)}`)
+      }
+    }
+    return Array.from(map, ([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [connectedPages, allConversations])
 
   const filtered = useMemo(() => {
     return allConversations.filter((c) => {
+      if (pageFilter !== 'all' && c.pageId !== pageFilter) return false
       if (filter !== 'all' && c.status !== filter) return false
       if (!query.trim()) return true
       const hay = `${safeName(c.customerName)} ${c.lastMessage} ${c.pageName ?? ''}`.toLowerCase()
       return hay.includes(query.toLowerCase())
     })
-  }, [query, filter, allConversations])
+  }, [query, filter, pageFilter, allConversations])
 
   const effectiveActiveId = activeId ?? allConversations[0]?.id ?? null
   const active = allConversations.find((c) => c.id === effectiveActiveId) ?? null
@@ -44,6 +60,9 @@ export default function MessengerPage() {
           onQueryChange={setQuery}
           filter={filter}
           onFilterChange={setFilter}
+          pages={pages}
+          pageFilter={pageFilter}
+          onPageFilterChange={setPageFilter}
         />
       </div>
       <div className={cn('h-full', mobileView === 'thread' ? 'block' : 'hidden md:block')}>

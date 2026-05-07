@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, Save, Trash2, ImageIcon, Loader2, Upload } from 'lucide-react'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { X, Save, Trash2, ImageIcon, Loader2, Upload, Facebook, ChevronDown } from 'lucide-react'
+import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { supabase, hasSupabase } from '@/lib/supabase'
 import type { Product } from '@/types'
 
+interface PageOption { id: string; name: string }
+
 interface Props {
   product: Product | null   // null → create mode
+  pages: PageOption[]
+  defaultPageId: string | null
   onClose: () => void
   onSaved: () => void       // triggers refresh
 }
 
 interface FormState {
+  page_id: string
   ref_code: string
   name: string
   category: string
@@ -24,11 +29,11 @@ interface FormState {
 }
 
 const EMPTY: FormState = {
-  ref_code: '', name: '', category: '', price: '', original_price: '',
+  page_id: '', ref_code: '', name: '', category: '', price: '', original_price: '',
   image_url: '', description: '', in_stock: true,
 }
 
-export function ProductForm({ product, onClose, onSaved }: Props) {
+export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }: Props) {
   const isEdit = !!product
   const [form, setForm] = useState<FormState>(EMPTY)
   const [saving, setSaving] = useState(false)
@@ -37,9 +42,7 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+  function readFile(file: File) {
     if (!file.type.startsWith('image/')) {
       setError('Veuillez choisir un fichier image.')
       return
@@ -63,9 +66,30 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
     reader.readAsDataURL(file)
   }
 
+  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    // Reset input so re-picking the same file fires onChange again.
+    e.target.value = ''
+    if (!file) return
+    readFile(file)
+  }
+
+  function onDropFile(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault()
+    e.stopPropagation()
+    const file = e.dataTransfer.files?.[0]
+    if (file) readFile(file)
+  }
+
+  // Re-init only when the *identity* of the edited product changes, not on every
+  // poll refresh that hands us a new object reference for the same row.
+  // Otherwise the user's in-progress edits (e.g. a freshly picked image) get wiped.
+  const productId = product?.id ?? null
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (product) {
       setForm({
+        page_id: product.pageId ?? '',
         ref_code: product.sku ?? '',
         name: product.name ?? '',
         category: product.category ?? '',
@@ -76,9 +100,10 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
         in_stock: product.inStock,
       })
     } else {
-      setForm(EMPTY)
+      const initialPage = defaultPageId ?? (pages.length === 1 ? pages[0].id : '')
+      setForm({ ...EMPTY, page_id: initialPage })
     }
-  }, [product])
+  }, [productId])
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((p) => ({ ...p, [key]: value }))
@@ -90,6 +115,10 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
       setError('Nom et prix sont requis.')
       return
     }
+    if (!form.page_id) {
+      setError('Sélectionnez une page Facebook pour ce produit.')
+      return
+    }
     if (!hasSupabase) {
       setError('Supabase non configuré — ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY.')
       return
@@ -98,6 +127,7 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
     setError(null)
 
     const payload: Record<string, any> = {
+      page_id:        form.page_id,
       ref_code:       form.ref_code.trim() || null,
       name:           form.name.trim(),
       category:       form.category.trim() || null,
@@ -141,184 +171,250 @@ export function ProductForm({ product, onClose, onSaved }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 fade-up"
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 pt-6 sm:pt-10 fade-up"
       onClick={onClose}
     >
       <Card
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
-        <CardHeader>
-          <div className="flex items-start justify-between">
-            <div>
-              <CardTitle>{isEdit ? 'Modifier le produit' : 'Nouveau produit'}</CardTitle>
-              <CardDescription>
-                {isEdit
-                  ? 'Le code de référence sera utilisé par le bot pour identifier ce produit.'
-                  : 'Renseignez le code de référence pour que le bot reconnaisse ce produit.'}
-              </CardDescription>
+        {/* Header */}
+        <div className="sticky top-0 z-10 bg-surface px-6 py-4 border-b border-[var(--border)] flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[15px] font-semibold tracking-tight text-foreground">
+              {isEdit ? 'Modifier le produit' : 'Nouveau produit'}
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} type="button">
-              <X size={16} strokeWidth={1.75} />
-            </Button>
+            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+              {isEdit ? (
+                <span
+                  className="inline-flex items-center gap-1.5 h-6 px-2 rounded-full text-[11px] font-medium"
+                  style={{ background: 'var(--blue-bg)', color: 'var(--blue-fg)' }}
+                  title="La page ne peut pas être changée après création."
+                >
+                  <Facebook size={11} strokeWidth={2} />
+                  {pages.find((p) => p.id === form.page_id)?.name ?? 'Page inconnue'}
+                </span>
+              ) : pages.length === 0 ? (
+                <span className="text-[11px] text-muted-foreground">
+                  Aucune page connectée — ouvrez « Pages » d'abord.
+                </span>
+              ) : (
+                <div className="relative">
+                  <Facebook
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--blue-fg)] pointer-events-none"
+                    size={12}
+                    strokeWidth={2}
+                  />
+                  <select
+                    value={form.page_id}
+                    onChange={(e) => update('page_id', e.target.value)}
+                    required
+                    className="appearance-none h-7 pl-7 pr-7 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[11px] font-medium text-foreground hover:border-[var(--border-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
+                  >
+                    <option value="" disabled>— Choisir une page —</option>
+                    {pages.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                    size={11}
+                    strokeWidth={2}
+                  />
+                </div>
+              )}
+            </div>
           </div>
-        </CardHeader>
+          <Button variant="ghost" size="icon" onClick={onClose} type="button" className="shrink-0">
+            <X size={16} strokeWidth={1.75} />
+          </Button>
+        </div>
 
         <form onSubmit={handleSave}>
-          <CardContent className="space-y-4">
-            {/* Image: file upload or URL */}
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-foreground">Image du produit</label>
-              <div className="flex items-start gap-3">
-                <div
-                  className="shrink-0 rounded-lg border border-[var(--border)] flex items-center justify-center overflow-hidden"
-                  style={{ width: 88, height: 88, background: 'var(--surface-2)' }}
-                >
-                  {uploading ? (
-                    <Loader2 size={20} className="animate-spin text-muted-foreground" />
-                  ) : form.image_url ? (
-                    <img
-                      src={form.image_url}
-                      alt=""
-                      className="w-full h-full object-cover"
-                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-                    />
-                  ) : (
-                    <ImageIcon size={20} className="text-muted-foreground" />
-                  )}
-                </div>
-                <div className="flex-1 space-y-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={onPickFile}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading}
-                    className="w-full justify-center"
-                  >
-                    <Upload size={14} strokeWidth={1.75} />
-                    {uploading ? 'Lecture…' : 'Importer depuis le PC'}
-                  </Button>
-                  <Input
-                    value={form.image_url.startsWith('data:') ? '' : form.image_url}
-                    onChange={(e) => update('image_url', e.target.value)}
-                    placeholder="…ou collez une URL d'image"
-                    className="font-mono text-xs"
-                  />
-                  {form.image_url.startsWith('data:') && (
-                    <p className="text-[11px] text-muted-foreground">Image importée depuis votre PC.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Name */}
-            <Field label="Nom du produit *">
-              <Input
-                value={form.name}
-                onChange={(e) => update('name', e.target.value)}
-                placeholder="Ex : Airpods Pro 2 ANC"
-                required
-              />
-            </Field>
-
-            {/* Ref code */}
-            <Field
-              label="Code de référence (SKU)"
-              hint="Le bot utilise ce code pour identifier le produit dans les conversations."
-            >
-              <Input
-                value={form.ref_code}
-                onChange={(e) => update('ref_code', e.target.value.toUpperCase())}
-                placeholder="Ex : APRO2"
-                className="font-mono uppercase"
-              />
-            </Field>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Prix (DT) *">
-                <Input
-                  type="number" step="0.01" min="0"
-                  value={form.price}
-                  onChange={(e) => update('price', e.target.value)}
-                  placeholder="25.00"
-                  required
-                />
-              </Field>
-              <Field label="Prix barré (DT)">
-                <Input
-                  type="number" step="0.01" min="0"
-                  value={form.original_price}
-                  onChange={(e) => update('original_price', e.target.value)}
-                  placeholder="39.00"
-                />
-              </Field>
-            </div>
-
-            <Field label="Catégorie">
-              <Input
-                value={form.category}
-                onChange={(e) => update('category', e.target.value)}
-                placeholder="Ex : Earphones"
-              />
-            </Field>
-
-            <Field label="Description">
-              <textarea
-                value={form.description}
-                onChange={(e) => update('description', e.target.value)}
-                placeholder="Détails que le bot peut transmettre au client…"
-                rows={3}
-                className="w-full rounded-lg border border-[var(--border)] bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-              />
-            </Field>
-
-            <label className="flex items-center justify-between rounded-lg border border-[var(--border)] px-4 py-3 cursor-pointer">
-              <div>
-                <div className="text-sm font-medium text-foreground">Disponible en stock</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Le bot proposera ce produit aux clients.</div>
-              </div>
+          <div>
+            {/* Hero image */}
+            <div className="px-6 pt-5">
               <input
-                type="checkbox"
-                checked={form.in_stock}
-                onChange={(e) => update('in_stock', e.target.checked)}
-                className="sr-only"
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={onPickFile}
+                className="hidden"
               />
               <div
-                className="relative shrink-0"
-                style={{
-                  width: 36, height: 20, borderRadius: 999,
-                  background: form.in_stock ? 'var(--brand)' : 'var(--surface-2)',
-                  transition: 'background 0.15s',
-                }}
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); e.stopPropagation() }}
+                onDrop={onDropFile}
+                className="group relative w-full overflow-hidden rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] cursor-pointer"
+                style={{ aspectRatio: '16 / 9' }}
+                role="button"
+                tabIndex={0}
               >
-                <span
-                  className="absolute top-0.5 bg-white"
-                  style={{
-                    width: 16, height: 16, borderRadius: 999,
-                    left: form.in_stock ? 18 : 2,
-                    transition: 'left 0.15s',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
-                  }}
-                />
+                {uploading ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                    <Loader2 size={22} className="animate-spin" />
+                    <span className="text-xs">Lecture du fichier…</span>
+                  </div>
+                ) : form.image_url ? (
+                  <img
+                    src={form.image_url}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground pointer-events-none">
+                    <div
+                      className="flex items-center justify-center"
+                      style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--surface)' }}
+                    >
+                      <ImageIcon size={18} strokeWidth={1.75} />
+                    </div>
+                    <div className="text-xs font-medium text-foreground">Glisser-déposer ou cliquer pour importer</div>
+                    <div className="text-[11px]">PNG, JPG · max 2 Mo</div>
+                  </div>
+                )}
               </div>
-            </label>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="justify-center"
+                >
+                  <Upload size={14} strokeWidth={1.75} />
+                  {form.image_url ? "Remplacer l'image" : 'Importer depuis le PC'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => update('image_url', '')}
+                  disabled={uploading || !form.image_url}
+                  className="justify-center text-[var(--danger)] hover:bg-[var(--rose-bg)] disabled:opacity-40"
+                >
+                  <Trash2 size={14} strokeWidth={1.75} />
+                  Retirer
+                </Button>
+              </div>
+              <Input
+                value={form.image_url.startsWith('data:') ? '' : form.image_url}
+                onChange={(e) => update('image_url', e.target.value)}
+                placeholder="…ou collez une URL d'image"
+                className="font-mono text-xs mt-2"
+              />
+            </div>
+
+            {/* Identification */}
+            <div className="px-6 pt-5">
+              <SectionTitle>Identification</SectionTitle>
+              <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-3">
+                <Field label="Nom du produit *">
+                  <Input
+                    value={form.name}
+                    onChange={(e) => update('name', e.target.value)}
+                    placeholder="Ex : Airpods Pro 2 ANC"
+                    required
+                  />
+                </Field>
+                <Field label="Code (SKU)" hint="Identifiant utilisé par le bot.">
+                  <Input
+                    value={form.ref_code}
+                    onChange={(e) => update('ref_code', e.target.value.toUpperCase())}
+                    placeholder="APRO2"
+                    className="font-mono uppercase"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {/* Pricing */}
+            <div className="px-6 pt-5">
+              <SectionTitle>Tarification</SectionTitle>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Prix (DT) *">
+                  <Input
+                    type="number" step="0.01" min="0"
+                    value={form.price}
+                    onChange={(e) => update('price', e.target.value)}
+                    placeholder="25.00"
+                    required
+                  />
+                </Field>
+                <Field label="Prix barré (DT)">
+                  <Input
+                    type="number" step="0.01" min="0"
+                    value={form.original_price}
+                    onChange={(e) => update('original_price', e.target.value)}
+                    placeholder="39.00"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {/* Détails */}
+            <div className="px-6 pt-5 pb-5">
+              <SectionTitle>Détails</SectionTitle>
+              <div className="space-y-3">
+                <Field label="Catégorie">
+                  <Input
+                    value={form.category}
+                    onChange={(e) => update('category', e.target.value)}
+                    placeholder="Ex : Earphones"
+                  />
+                </Field>
+                <Field label="Description">
+                  <textarea
+                    value={form.description}
+                    onChange={(e) => update('description', e.target.value)}
+                    placeholder="Détails que le bot peut transmettre au client…"
+                    rows={3}
+                    className="w-full rounded-lg border border-[var(--border)] bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand resize-none"
+                  />
+                </Field>
+                <label className="flex items-center justify-between rounded-lg border border-[var(--border)] px-4 py-3 cursor-pointer hover:border-[var(--border-strong)] transition-colors">
+                  <div>
+                    <div className="text-sm font-medium text-foreground">Disponible en stock</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">Le bot proposera ce produit aux clients.</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={form.in_stock}
+                    onChange={(e) => update('in_stock', e.target.checked)}
+                    className="sr-only"
+                  />
+                  <div
+                    className="relative shrink-0"
+                    style={{
+                      width: 36, height: 20, borderRadius: 999,
+                      background: form.in_stock ? 'var(--brand)' : 'var(--surface-2)',
+                      transition: 'background 0.15s',
+                    }}
+                  >
+                    <span
+                      className="absolute top-0.5 bg-white"
+                      style={{
+                        width: 16, height: 16, borderRadius: 999,
+                        left: form.in_stock ? 18 : 2,
+                        transition: 'left 0.15s',
+                        boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                      }}
+                    />
+                  </div>
+                </label>
+              </div>
+            </div>
 
             {error && (
-              <div className="rounded-md border border-[var(--rose-bg)] bg-[var(--rose-bg)] px-3 py-2 text-xs text-[var(--rose-fg)]">
+              <div className="mx-6 mb-4 rounded-md border border-[var(--rose-bg)] bg-[var(--rose-bg)] px-3 py-2 text-xs text-[var(--rose-fg)]">
                 {error}
               </div>
             )}
-          </CardContent>
+          </div>
 
-          <div className="px-6 py-4 border-t border-[var(--border)] flex items-center justify-between gap-2">
+          <div className="sticky bottom-0 z-10 bg-surface px-6 py-4 border-t border-[var(--border)] flex items-center justify-between gap-2">
             {isEdit ? (
               <Button
                 type="button" variant="ghost" size="sm"
@@ -352,6 +448,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <label className="text-xs font-medium text-foreground">{label}</label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">
+      {children}
     </div>
   )
 }

@@ -4,7 +4,6 @@ import {
   orders as mockOrders,
   conversations as mockConversations,
   messages as mockMessages,
-  products as mockProducts,
 } from '@/data/mock'
 
 const Ctx = createContext<SyncState | null>(null)
@@ -12,13 +11,14 @@ const Ctx = createContext<SyncState | null>(null)
 export function DataProvider({ children }: { children: ReactNode }) {
   const sync = useSupabaseSync()
 
-  // When Supabase is loading or returned no data, fall back to mock so the UI is never empty.
+  // Products mirror Supabase exactly (no mock fallback). Other tables fall back to mock so the demo isn't empty.
   const value: SyncState = {
     ...sync,
-    products:      sync.products.length      ? sync.products      : mockProducts,
+    products:      sync.products,
     orders:        sync.orders.length        ? sync.orders        : mockOrders,
     conversations: sync.conversations.length ? sync.conversations : mockConversations,
     messages:      Object.keys(sync.messages).length ? sync.messages : mockMessages,
+    pages:         sync.pages,
   }
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

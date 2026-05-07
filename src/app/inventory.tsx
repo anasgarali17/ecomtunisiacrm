@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useI18n } from '@/context/i18n-context'
-import { Search, Package, TrendingUp, Tag, Plus, Pencil, ImageIcon } from 'lucide-react'
+import { Search, Package, TrendingUp, Tag, Plus, Pencil, ImageIcon, Facebook, ChevronDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -53,27 +53,45 @@ const isValidImageUrl = (s: string | null | undefined): s is string =>
 
 export default function InventoryPage() {
   const { t } = useI18n()
-  const { products, refresh } = useData()
+  const { products, pages: connectedPages, refresh } = useData()
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<'all' | string>('all')
+  const [pageFilter, setPageFilter] = useState<string | 'all'>('all')
   const [editing, setEditing] = useState<Product | null>(null)
   const [creating, setCreating] = useState(false)
 
+  const pageOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of connectedPages) map.set(p.id, p.name)
+    for (const p of products) {
+      if (p.pageId && !map.has(p.pageId)) map.set(p.pageId, `Page ${p.pageId.slice(-6)}`)
+    }
+    return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [connectedPages, products])
+
+  const scopedProducts = useMemo(
+    () => (pageFilter === 'all' ? products : products.filter((p) => p.pageId === pageFilter)),
+    [products, pageFilter],
+  )
+
   const categories = useMemo(
-    () => Array.from(new Set(products.map((p) => p.category))),
-    [products],
+    () => Array.from(new Set(scopedProducts.map((p) => p.category))),
+    [scopedProducts],
   )
   const filtered = useMemo(() => {
-    return products.filter((p) => {
+    return scopedProducts.filter((p) => {
       if (cat !== 'all' && p.category !== cat) return false
       if (!query.trim()) return true
       const q = query.toLowerCase()
       return `${p.name} ${p.sku} ${p.category}`.toLowerCase().includes(q)
     })
-  }, [query, cat, products])
+  }, [query, cat, scopedProducts])
 
-  const inStock = products.filter((p) => p.inStock).length
-  const avgPrice = products.reduce((s, p) => s + p.price, 0) / Math.max(products.length, 1)
+  const inStock = scopedProducts.filter((p) => p.inStock).length
+  const avgPrice = scopedProducts.reduce((s, p) => s + p.price, 0) / Math.max(scopedProducts.length, 1)
+  const selectedPageName = pageFilter === 'all'
+    ? 'Toutes les pages'
+    : pageOptions.find((p) => p.id === pageFilter)?.name ?? 'Page inconnue'
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-8 space-y-5 sm:space-y-6 fade-up">
@@ -82,14 +100,39 @@ export default function InventoryPage() {
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{t('inventory.title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t('inventory.subtitle')}</p>
         </div>
-        <Button variant="default" size="sm" onClick={() => setCreating(true)}>
-          <Plus size={14} strokeWidth={1.75} />
-          Nouveau produit
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative min-w-[240px]">
+            <Facebook
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--blue-fg)] pointer-events-none"
+              size={14}
+              strokeWidth={1.75}
+            />
+            <select
+              value={pageFilter}
+              onChange={(e) => setPageFilter(e.target.value as string | 'all')}
+              className="appearance-none w-full h-9 pl-9 pr-9 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-sm font-medium text-foreground hover:border-[var(--border-strong)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)] focus:ring-offset-0 truncate"
+              title={selectedPageName}
+            >
+              <option value="all">Toutes les pages{pageOptions.length ? ` (${pageOptions.length})` : ''}</option>
+              {pageOptions.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <ChevronDown
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+              size={14}
+              strokeWidth={1.75}
+            />
+          </div>
+          <Button variant="default" size="sm" onClick={() => setCreating(true)}>
+            <Plus size={14} strokeWidth={1.75} />
+            Nouveau produit
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard tone="blue"    icon={Package}    label="Produits"   value={products.length} />
+        <KpiCard tone="blue"    icon={Package}    label="Produits"   value={scopedProducts.length} />
         <KpiCard tone="emerald" icon={Tag}        label="En stock"   value={inStock} />
         <KpiCard tone="amber"   icon={TrendingUp} label="Prix moyen" value={formatDT(avgPrice)} />
         <KpiCard tone="purple"  icon={Tag}        label="Catégories" value={categories.length} />
@@ -201,6 +244,8 @@ export default function InventoryPage() {
       {(creating || editing) && (
         <ProductForm
           product={editing}
+          pages={pageOptions}
+          defaultPageId={pageFilter === 'all' ? null : pageFilter}
           onClose={() => { setCreating(false); setEditing(null) }}
           onSaved={refresh}
         />

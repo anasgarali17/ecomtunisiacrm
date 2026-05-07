@@ -3,11 +3,14 @@ import { supabase, hasSupabase } from '@/lib/supabase'
 import { mapProduct, mapOrder, mapConversation, extractMessages } from '@/lib/supabase-mappers'
 import type { Order, Conversation, Message, Product } from '@/types'
 
+export interface PageRef { id: string; name: string }
+
 export interface SyncState {
   products: Product[]
   orders: Order[]
   conversations: Conversation[]
   messages: Record<string, Message[]>
+  pages: PageRef[]
   loading: boolean
   source: 'supabase' | 'mock' | 'mixed'
   error: string | null
@@ -20,6 +23,7 @@ export function useSupabaseSync(): SyncState {
   const [orders, setOrders] = useState<Order[]>([])
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [messages, setMessages] = useState<Record<string, Message[]>>({})
+  const [pages, setPages] = useState<PageRef[]>([])
   const [loading, setLoading] = useState(hasSupabase)
   const [error, setError] = useState<string | null>(null)
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null)
@@ -57,23 +61,38 @@ export function useSupabaseSync(): SyncState {
         ...(extRows ?? []).map((e: any) => String(e.psid)),
       ])
 
-      const pageIds = new Set<string>()
+      // Messenger user directory (PSID → name)
+      const { data: dirRows, error: dirErr } = await supabase!
+        .from('messenger_users').select('psid,name')
+      if (dirErr) supabaseFails++
+      else supabaseHits++
+      const nameByPsid: Record<string, string> = {}
+      ;(dirRows ?? []).forEach((r: any) => {
+        if (r.psid && r.name) nameByPsid[String(r.psid)] = r.name
+      })
+
+      // Pages directory (page_id → page name)
+      const { data: pageRows, error: pageErr } = await supabase!
+        .from('pages').select('id,name')
+      if (pageErr) supabaseFails++
+      else supabaseHits++
+      const pageNameById: Record<string, string> = {}
+      ;(pageRows ?? []).forEach((p: any) => {
+        if (p.id) pageNameById[String(p.id)] = p.name ?? `Page ${String(p.id).slice(-6)}`
+      })
+      setPages(
+        (pageRows ?? [])
+          .filter((p: any) => p.id)
+          .map((p: any) => ({ id: String(p.id), name: p.name ?? `Page ${String(p.id).slice(-6)}` })),
+      )
+
       const mergedOrders: Order[] = []
       for (const psid of allPsids) {
         const ord = (orderRows ?? []).find((o: any) => String(o.psid) === psid)
         const ext = extByPsid.get(psid)
         const merged = { ...(ext ?? {}), ...(ord ?? {}), psid }
-        if (merged.page_id) pageIds.add(merged.page_id)
-        mergedOrders.push(mapOrder(merged))
+        mergedOrders.push(mapOrder(merged, pageNameById, nameByPsid))
       }
-
-      const pageNameById: Record<string, string> = {}
-      pageIds.forEach((pid) => { pageNameById[pid] = `Page ${pid.slice(-6)}` })
-      mergedOrders.forEach((o) => {
-        if (!o.pageName) {
-          // re-derive
-        }
-      })
       setOrders(mergedOrders)
 
       // Conversations
@@ -111,15 +130,32 @@ export function useSupabaseSync(): SyncState {
   // Realtime
   useEffect(() => {
     if (!hasSupabase) return
+    const onEvt = (table: string) => (payload: any) => {
+      // eslint-disable-next-line no-console
+      console.log('[realtime]', table, payload.eventType ?? payload.type)
+      load()
+    }
     const channel = supabase!
       .channel('vario-crm-live')
-      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'customer_orders' }, () => load())
-      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'order_extractions' }, () => load())
-      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'ai_conversations' }, () => load())
-      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'products' }, () => load())
-      .subscribe()
+      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'customer_orders' },   onEvt('customer_orders'))
+      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'order_extractions' }, onEvt('order_extractions'))
+      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'ai_conversations' },  onEvt('ai_conversations'))
+      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'messenger_users' },   onEvt('messenger_users'))
+      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'pages' },             onEvt('pages'))
+      .on('postgres_changes' as any, { event: '*', schema: 'public', table: 'products' },          onEvt('products'))
+      .subscribe((status) => {
+        // eslint-disable-next-line no-console
+        console.log('[realtime] channel status:', status)
+      })
     return () => { supabase!.removeChannel(channel) }
   }, [load])
 
-  return { products, orders, conversations, messages, loading, source, error, lastSyncAt, refresh: load }
+  // Polling fallback — refetches every 5s in case realtime is broken
+  useEffect(() => {
+    if (!hasSupabase) return
+    const id = setInterval(() => { void load() }, 5000)
+    return () => clearInterval(id)
+  }, [load])
+
+  return { products, orders, conversations, messages, pages, loading, source, error, lastSyncAt, refresh: load }
 }

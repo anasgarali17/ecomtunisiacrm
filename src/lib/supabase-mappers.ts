@@ -41,6 +41,7 @@ export function mapProduct(p: any): Product {
   const original = parseFloat(p.original_price) || 0
   return {
     id: String(p.id),
+    pageId: p.page_id ? String(p.page_id) : null,
     sku: p.ref_code ?? `P${p.id}`,
     name: p.name ?? '—',
     category: p.category ?? 'Autres',
@@ -52,7 +53,11 @@ export function mapProduct(p: any): Product {
   }
 }
 
-export function mapOrder(raw: any, pageNameById: Record<string, string> = {}): Order {
+export function mapOrder(
+  raw: any,
+  pageNameById: Record<string, string> = {},
+  nameByPsid: Record<string, string> = {},
+): Order {
   const productNames = (raw.product_name || raw.products || raw.product || '').toString()
   const subtotal = parseFloat(raw.subtotal) || 0
   const fee = parseFloat(raw.delivery_fee) || (subtotal > 0 ? 7 : 0)
@@ -64,7 +69,11 @@ export function mapOrder(raw: any, pageNameById: Record<string, string> = {}): O
     return 'pending'
   })() as Order['status']
 
-  const customerName = [raw.first_name, raw.last_name].filter(Boolean).join(' ').trim() || raw.customer_name || null
+  const customerName =
+    [raw.first_name, raw.last_name].filter(Boolean).join(' ').trim() ||
+    raw.customer_name ||
+    nameByPsid[String(raw.psid)] ||
+    null
 
   return {
     id: String(raw.id ?? `ord-${raw.psid ?? 'x'}`),
@@ -91,6 +100,7 @@ export function mapConversation(c: any, pageNameById: Record<string, string> = {
   return {
     id: `conv-${c.psid}`,
     psid: String(c.psid),
+    pageId: c.page_id ? String(c.page_id) : null,
     customerName: c.customer_name ?? null,
     pageName: c.page_id ? (pageNameById[c.page_id] ?? null) : null,
     status: status as Conversation['status'],
@@ -102,11 +112,18 @@ export function mapConversation(c: any, pageNameById: Record<string, string> = {
 
 export function extractMessages(c: any): Message[] {
   const messages: any[] = Array.isArray(c.conversation) ? c.conversation : []
-  return messages.map((m, i) => ({
-    id: `m-${c.psid}-${i}`,
-    conversationId: `conv-${c.psid}`,
-    from: m.sender === 'bot' ? 'bot' : m.sender === 'human' ? 'human' : 'customer',
-    text: m.message ?? '',
-    at: m.timestamp ?? c.updated_at ?? c.created_at ?? new Date().toISOString(),
-  }))
+  return messages.map((m, i) => {
+    const s = String(m.sender ?? '').toLowerCase()
+    const from: Message['from'] =
+      s === 'human' || s === 'agent' ? 'human'
+      : s === 'customer' || s === 'user' ? 'customer'
+      : 'bot' // bot, assistant, ai, system, or anything else → bot side
+    return {
+      id: `m-${c.psid}-${i}`,
+      conversationId: `conv-${c.psid}`,
+      from,
+      text: m.message ?? '',
+      at: m.timestamp ?? c.updated_at ?? c.created_at ?? new Date().toISOString(),
+    }
+  })
 }

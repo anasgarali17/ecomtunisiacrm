@@ -45,10 +45,20 @@ export function CustomerDetails({ conversation, orders, onMobileBack }: Props) {
         </div>
       )}
       {/* Profile */}
-      <div className="px-5 pt-6 pb-5 border-b border-[var(--border)] text-center">
+      <div
+        className="px-5 pt-6 pb-5 border-b border-[var(--border)] text-center"
+        style={{ background: 'linear-gradient(180deg, rgba(0,120,255,0.08) 0%, rgba(0,120,255,0) 100%)' }}
+      >
         <div
-          className="mx-auto flex items-center justify-center text-lg font-semibold text-foreground mb-3"
-          style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--surface-2)' }}
+          className="mx-auto flex items-center justify-center text-lg font-semibold mb-3"
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 999,
+            background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+            color: '#fff',
+            boxShadow: '0 4px 12px rgba(0, 120, 255, 0.25)',
+          }}
         >
           {name.charAt(0).toUpperCase()}
         </div>
