@@ -80,11 +80,6 @@ export function useSupabaseSync(): SyncState {
       ;(pageRows ?? []).forEach((p: any) => {
         if (p.id) pageNameById[String(p.id)] = p.name ?? `Page ${String(p.id).slice(-6)}`
       })
-      setPages(
-        (pageRows ?? [])
-          .filter((p: any) => p.id)
-          .map((p: any) => ({ id: String(p.id), name: p.name ?? `Page ${String(p.id).slice(-6)}` })),
-      )
 
       const mergedOrders: Order[] = []
       for (const psid of allPsids) {
@@ -101,6 +96,17 @@ export function useSupabaseSync(): SyncState {
         .order('updated_at', { ascending: false }).limit(500)
       if (convErr) supabaseFails++
       else supabaseHits++
+
+      // Include any orphan page_ids referenced by conversations but missing from pages table,
+      // so the filter dropdown still shows them under a fallback label.
+      ;(convRows ?? []).forEach((c: any) => {
+        if (c.page_id && !pageNameById[String(c.page_id)]) {
+          pageNameById[String(c.page_id)] = `Page ${String(c.page_id).slice(-6)}`
+        }
+      })
+      setPages(
+        Object.entries(pageNameById).map(([id, name]) => ({ id, name })),
+      )
 
       const convs = (convRows ?? []).map((c: any) => mapConversation(c, pageNameById))
       setConversations(convs)

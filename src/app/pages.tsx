@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/context/i18n-context'
-import { Facebook, Plus, Power, RefreshCw, AlertCircle, Check } from 'lucide-react'
+import { Facebook, Plus, Power, RefreshCw, AlertCircle, Check, UserCheck } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { supabase, hasSupabase } from '@/lib/supabase'
 import { loginWithFacebook, subscribePage, unsubscribePage } from '@/lib/facebook-sdk'
-import { exchangeToken, backfillConversations } from '@/lib/meta-api'
+import { exchangeToken, backfillConversations, refreshNames } from '@/lib/meta-api'
 
 interface DbPage {
   id: string
@@ -22,6 +22,8 @@ export default function PagesPage() {
   const [pages, setPages] = useState<DbPage[]>([])
   const [loading, setLoading] = useState(false)
   const [connecting, setConnecting] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncResult, setSyncResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -56,6 +58,26 @@ export default function PagesPage() {
       setError(e?.message ?? String(e))
     } finally {
       setConnecting(false)
+    }
+  }
+
+  const onSyncNames = async () => {
+    setError(null)
+    setSyncResult(null)
+    setSyncing(true)
+    try {
+      const r = await refreshNames()
+      setSyncResult(
+        `${r.pages_updated ?? 0} page(s) et ${r.customers_updated ?? 0} client(s) mis à jour` +
+          (r.customers_skipped_no_token
+            ? ` — ${r.customers_skipped_no_token} ignorés (page non connectée via OAuth)`
+            : ''),
+      )
+      await refresh()
+    } catch (e: any) {
+      setError(e?.message ?? String(e))
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -98,6 +120,10 @@ export default function PagesPage() {
             <RefreshCw size={14} strokeWidth={1.75} className={loading ? 'animate-spin' : ''} />
             Actualiser
           </Button>
+          <Button variant="outline" size="sm" onClick={() => void onSyncNames()} disabled={syncing}>
+            <UserCheck size={14} strokeWidth={1.75} className={syncing ? 'animate-pulse' : ''} />
+            {syncing ? 'Synchronisation…' : 'Synchroniser noms'}
+          </Button>
           <Button
             size="sm"
             onClick={() => void onConnect()}
@@ -119,6 +145,15 @@ export default function PagesPage() {
           <CardContent className="p-4 flex items-start gap-3">
             <AlertCircle size={16} className="text-[var(--danger)] mt-0.5 shrink-0" />
             <div className="text-sm text-foreground">{error}</div>
+          </CardContent>
+        </Card>
+      )}
+
+      {syncResult && (
+        <Card style={{ borderColor: 'var(--success)' }}>
+          <CardContent className="p-4 flex items-start gap-3">
+            <Check size={16} className="text-[var(--success)] mt-0.5 shrink-0" />
+            <div className="text-sm text-foreground">{syncResult}</div>
           </CardContent>
         </Card>
       )}
@@ -155,7 +190,9 @@ export default function PagesPage() {
                     <Facebook size={20} strokeWidth={1.75} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-foreground truncate">{p.name ?? '—'}</div>
+                    <div className="text-sm font-semibold text-foreground truncate">
+                      {p.name ?? `Page ${p.id.slice(-6)}`}
+                    </div>
                     <div className="text-[11px] text-muted-foreground font-mono truncate">{p.id}</div>
                   </div>
                 </div>

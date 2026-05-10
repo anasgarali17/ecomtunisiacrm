@@ -75,6 +75,7 @@ export function mapOrder(
     nameByPsid[String(raw.psid)] ||
     null
 
+  const pageId = raw.page_id ? String(raw.page_id) : null
   return {
     id: String(raw.id ?? `ord-${raw.psid ?? 'x'}`),
     customerName,
@@ -83,7 +84,8 @@ export function mapOrder(
     price: parseFloat(raw.price) || 0,
     totalAmount: total,
     status,
-    pageName: raw.page_id ? (pageNameById[raw.page_id] ?? `Page ${String(raw.page_id).slice(-6)}`) : null,
+    pageId,
+    pageName: pageId ? (pageNameById[pageId] ?? `Page ${pageId.slice(-6)}`) : null,
     governorate: detectGovernorate(raw.address ?? raw.governorate ?? raw.city),
     createdAt: raw.created_at ?? raw.order_date ?? new Date().toISOString(),
   }
@@ -97,12 +99,19 @@ export function mapConversation(c: any, pageNameById: Record<string, string> = {
                : c.status === 'escalated' ? 'escalated'
                : 'open'
 
+  const psid = String(c.psid)
+  const pageId = c.page_id ? String(c.page_id) : null
+  const customerName = c.customer_name ?? (psid ? `Client ${psid.slice(-6)}` : null)
+  const pageName = pageId
+    ? (pageNameById[pageId] ?? `Page ${pageId.slice(-6)}`)
+    : null
+
   return {
-    id: `conv-${c.psid}`,
-    psid: String(c.psid),
-    pageId: c.page_id ? String(c.page_id) : null,
-    customerName: c.customer_name ?? null,
-    pageName: c.page_id ? (pageNameById[c.page_id] ?? null) : null,
+    id: `conv-${psid}`,
+    psid,
+    pageId,
+    customerName,
+    pageName,
     status: status as Conversation['status'],
     lastMessage: last?.message ?? c.last_message ?? '',
     lastActive: c.updated_at ?? c.created_at ?? new Date().toISOString(),

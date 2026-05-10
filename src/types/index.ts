@@ -9,6 +9,7 @@ export interface Order {
   price: number
   totalAmount: number
   status: OrderStatus
+  pageId: string | null
   pageName: string | null
   governorate: string | null
   createdAt: string

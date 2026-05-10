@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, MessageSquare, AlertTriangle, ShoppingCart,
-  Map, Users, BarChart3, Package, Globe, UserCog, FlaskConical,
+  Map, Users, BarChart3, Package, Globe, UserCog,
   Database, Settings, Zap, X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -21,7 +21,6 @@ const NAV: NavItem[] = [
   { to: '/inventory',  key: 'nav.inventory', icon: Package },
   { to: '/pages',      key: 'nav.pages',     icon: Globe },
   { to: '/users',      key: 'nav.users',     icon: UserCog },
-  { to: '/sandbox',    key: 'nav.sandbox',   icon: FlaskConical },
   { to: '/database',   key: 'nav.database',  icon: Database },
 ]
 

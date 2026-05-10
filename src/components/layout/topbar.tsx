@@ -1,8 +1,10 @@
-import { Search, Sun, Moon, Bell, RefreshCw, Languages, Menu, Check } from 'lucide-react'
+import { Search, Sun, Moon, Bell, RefreshCw, Languages, Menu, Check, Facebook, ChevronDown, LogOut, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useData } from '@/context/data-context'
+import { useAuth } from '@/context/auth-context'
 import { useI18n, type Lang } from '@/context/i18n-context'
 
 interface TopbarProps {
@@ -61,6 +63,8 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
       <div className="flex-1" />
 
+      <PageFilterMenu />
+
       <SyncPill />
 
       {/* Actions */}
@@ -75,13 +79,110 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         {dark ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
       </Button>
 
-      <div
-        className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold"
-        style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
-      >
-        A
-      </div>
+      <UserMenu />
     </header>
+  )
+}
+
+function UserMenu() {
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onClick = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('mousedown', onClick)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onClick)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const initial = (user?.email?.[0] ?? 'A').toUpperCase()
+  const label   = user?.email ?? 'Compte'
+
+  const onSignOut = async () => {
+    setOpen(false)
+    await signOut()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold transition-opacity hover:opacity-90"
+        style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+      >
+        {initial}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1.5 w-60 rounded-lg border shadow-lg overflow-hidden z-40"
+          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
+          {user ? (
+            <>
+              <div className="px-3 py-3 border-b border-[var(--border)]">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className="h-9 w-9 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0"
+                    style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+                  >
+                    {initial}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-medium text-foreground truncate">
+                      {user.user_metadata?.full_name ?? user.email}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground truncate">{user.email}</div>
+                  </div>
+                </div>
+              </div>
+              <button
+                role="menuitem"
+                onClick={() => { setOpen(false); navigate('/settings') }}
+                className="w-full flex items-center gap-2 px-3 h-9 text-[12px] text-foreground transition-colors hover:bg-[var(--surface-2)]"
+              >
+                <User size={13} strokeWidth={1.75} />
+                <span>Profil & paramètres</span>
+              </button>
+              <button
+                role="menuitem"
+                onClick={onSignOut}
+                className="w-full flex items-center gap-2 px-3 h-9 text-[12px] transition-colors hover:bg-[var(--surface-2)]"
+                style={{ color: 'var(--rose-fg)' }}
+              >
+                <LogOut size={13} strokeWidth={1.75} />
+                <span>Se déconnecter</span>
+              </button>
+            </>
+          ) : (
+            <button
+              role="menuitem"
+              onClick={() => { setOpen(false); navigate('/login') }}
+              className="w-full flex items-center gap-2 px-3 h-9 text-[12px] text-foreground transition-colors hover:bg-[var(--surface-2)]"
+            >
+              <User size={13} strokeWidth={1.75} />
+              <span>Se connecter</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -153,6 +254,115 @@ function LanguageMenu({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => voi
               </button>
             )
           })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PageFilterMenu() {
+  const { pages, pageFilter, setPageFilter, conversations } = useData()
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  // Build selectable options: pages from `pages` table + any orphan page_ids found in conversations
+  const allPages = (() => {
+    const map = new Map<string, string>()
+    for (const p of pages) map.set(p.id, p.name)
+    for (const c of conversations) {
+      if (c.pageId && !map.has(c.pageId)) map.set(c.pageId, c.pageName ?? `Page ${c.pageId.slice(-6)}`)
+    }
+    return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  })()
+
+  const current = pageFilter === 'all'
+    ? null
+    : allPages.find((p) => p.id === pageFilter) ?? { id: pageFilter, name: `Page ${pageFilter.slice(-6)}` }
+
+  useEffect(() => {
+    if (!open) return
+    const onClick = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('mousedown', onClick)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onClick)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (allPages.length === 0) return null
+
+  const isFiltered = pageFilter !== 'all'
+
+  return (
+    <div ref={wrapRef} className="relative hidden sm:inline-flex">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-1.5 h-7 pl-2 pr-2 rounded-full text-[11px] font-semibold transition-colors hover:opacity-90 max-w-[180px]"
+        style={{
+          border: `1px solid ${isFiltered ? 'var(--brand)' : 'var(--border)'}`,
+          background: isFiltered ? 'var(--brand-soft)' : 'transparent',
+          color: isFiltered ? 'var(--brand)' : 'var(--text-secondary)',
+        }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Filtre par page"
+        title={current ? current.name : 'Toutes les pages'}
+      >
+        <Facebook size={12} strokeWidth={2} />
+        <span className="truncate">{current ? current.name : 'Toutes les pages'}</span>
+        <ChevronDown size={11} strokeWidth={2} className="shrink-0" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1.5 w-60 rounded-lg border shadow-lg overflow-hidden z-40"
+          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+        >
+          <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide font-semibold text-muted-foreground">
+            Filtre par page
+          </div>
+          <button
+            role="menuitemradio"
+            aria-checked={pageFilter === 'all'}
+            onClick={() => { setPageFilter('all'); setOpen(false) }}
+            className="w-full flex items-center justify-between gap-2 px-3 h-9 text-[12px] transition-colors hover:bg-[var(--surface-2)]"
+            style={{
+              color: pageFilter === 'all' ? 'var(--brand)' : 'var(--text-secondary)',
+              background: pageFilter === 'all' ? 'var(--brand-soft)' : 'transparent',
+            }}
+          >
+            <span className="font-medium">Toutes les pages</span>
+            <span className="text-[10px] text-muted-foreground">{allPages.length}</span>
+            {pageFilter === 'all' && <Check size={13} strokeWidth={2.4} />}
+          </button>
+          <div className="max-h-[280px] overflow-y-auto border-t border-[var(--border)]">
+            {allPages.map((p) => {
+              const active = p.id === pageFilter
+              return (
+                <button
+                  key={p.id}
+                  role="menuitemradio"
+                  aria-checked={active}
+                  onClick={() => { setPageFilter(p.id); setOpen(false) }}
+                  className="w-full flex items-center justify-between gap-2 px-3 h-9 text-[12px] transition-colors hover:bg-[var(--surface-2)]"
+                  style={{
+                    color: active ? 'var(--brand)' : 'var(--text-secondary)',
+                    background: active ? 'var(--brand-soft)' : 'transparent',
+                  }}
+                  title={p.name}
+                >
+                  <span className="font-medium truncate">{p.name}</span>
+                  {active && <Check size={13} strokeWidth={2.4} className="shrink-0" />}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
     </div>

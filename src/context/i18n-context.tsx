@@ -17,7 +17,6 @@ const DICT = {
   'nav.inventory':                { fr: 'Inventaire',                        ar: 'المخزون',                    en: 'Inventory' },
   'nav.pages':                    { fr: 'Pages',                             ar: 'الصفحات',                    en: 'Pages' },
   'nav.users':                    { fr: 'Utilisateurs',                      ar: 'المستخدمون',                 en: 'Users' },
-  'nav.sandbox':                  { fr: 'Testing chatbot',                   ar: 'اختبار الشاتبوت',             en: 'Testing chatbot' },
   'nav.database':                 { fr: 'Database',                          ar: 'قاعدة البيانات',             en: 'Database' },
   'nav.settings':                 { fr: 'Paramètres',                        ar: 'الإعدادات',                  en: 'Settings' },
 
@@ -143,11 +142,6 @@ const DICT = {
   'users.title':                  { fr: 'Utilisateurs',                      ar: 'المستخدمون',                 en: 'Users' },
   'users.subtitle':               { fr: 'Gestion des accès et des rôles de l\'équipe.', ar: 'إدارة الصلاحيات والأدوار للفريق.', en: 'Manage team access and roles.' },
   'users.invite':                 { fr: 'Inviter un utilisateur',            ar: 'دعوة مستخدم',                en: 'Invite a user' },
-
-  // Sandbox
-  'sandbox.title':                { fr: 'Testing chatbot',                   ar: 'اختبار الشاتبوت',             en: 'Testing chatbot' },
-  'sandbox.subtitle':             { fr: 'Simulateur de conversation pour tester le bot.', ar: 'محاكي محادثة لاختبار الروبوت.', en: 'Conversation simulator to test the bot.' },
-  'sandbox.reset':                { fr: 'Réinitialiser',                     ar: 'إعادة الضبط',                en: 'Reset' },
 
   // Database
   'database.title':               { fr: 'Database',                          ar: 'قاعدة البيانات',             en: 'Database' },

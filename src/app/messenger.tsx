@@ -9,11 +9,17 @@ import { cn } from '@/lib/utils'
 type MobileView = 'list' | 'thread' | 'details'
 
 export default function MessengerPage() {
-  const { conversations: allConversations, messages: allMessages, orders, pages: connectedPages } = useData()
+  const {
+    conversations: allConversations,
+    messages: allMessages,
+    orders,
+    pages: connectedPages,
+    pageFilter,
+    setPageFilter,
+  } = useData()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'open' | 'escalated' | 'completed'>('all')
-  const [pageFilter, setPageFilter] = useState<string | 'all'>('all')
   const [mobileView, setMobileView] = useState<MobileView>('list')
 
   const pages = useMemo(() => {
@@ -30,15 +36,16 @@ export default function MessengerPage() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [connectedPages, allConversations])
 
+  // Conversations are already filtered by page in the data context, so we only
+  // apply local status + search filters here.
   const filtered = useMemo(() => {
     return allConversations.filter((c) => {
-      if (pageFilter !== 'all' && c.pageId !== pageFilter) return false
       if (filter !== 'all' && c.status !== filter) return false
       if (!query.trim()) return true
       const hay = `${safeName(c.customerName)} ${c.lastMessage} ${c.pageName ?? ''}`.toLowerCase()
       return hay.includes(query.toLowerCase())
     })
-  }, [query, filter, pageFilter, allConversations])
+  }, [query, filter, allConversations])
 
   const effectiveActiveId = activeId ?? allConversations[0]?.id ?? null
   const active = allConversations.find((c) => c.id === effectiveActiveId) ?? null
