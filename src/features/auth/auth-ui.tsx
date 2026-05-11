@@ -1,5 +1,6 @@
-import { Zap, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { VarioLogo } from '@/components/brand/vario-logo'
 
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -7,27 +8,14 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       className="min-h-screen flex items-center justify-center px-4 py-8"
       style={{
         background:
-          'radial-gradient(1200px 600px at 80% -10%, rgba(0, 198, 255, 0.18), transparent 60%),' +
-          'radial-gradient(900px 600px at -10% 110%, rgba(0, 120, 255, 0.18), transparent 60%),' +
+          'radial-gradient(1200px 600px at 80% -10%, rgba(201, 160, 78, 0.16), transparent 60%),' +
+          'radial-gradient(900px 600px at -10% 110%, rgba(14, 45, 95, 0.20), transparent 60%),' +
           'var(--bg)',
       }}
     >
       <div className="w-full max-w-[400px]">
-        <div className="flex items-center gap-2 mb-8">
-          <div
-            className="flex items-center justify-center"
-            style={{
-              width: 36, height: 36, borderRadius: 10,
-              background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
-              color: '#fff',
-              boxShadow: '0 4px 12px rgba(0, 120, 255, 0.25)',
-            }}
-          >
-            <Zap size={18} strokeWidth={2.2} />
-          </div>
-          <div className="font-semibold text-foreground tracking-tight text-[18px]">
-            Vario <span className="text-muted-foreground font-normal">CRM</span>
-          </div>
+        <div className="flex flex-col items-center mb-6">
+          <VarioLogo size={100} radius={16} />
         </div>
 
         <div
@@ -46,7 +34,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
         {footer && <div className="mt-4 text-center">{footer}</div>}
 
         <p className="text-[11px] text-muted-foreground text-center mt-4">
-          © {new Date().getFullYear()} Vario CRM
+          © {new Date().getFullYear()} VARIO Marketing Agency
         </p>
       </div>
     </div>
@@ -119,8 +107,11 @@ export function translateError(msg: string): string {
   if (m.includes('network') || m.includes('fetch')) {
     return 'Erreur réseau. Vérifiez votre connexion.'
   }
-  if (m.includes('expired') || m.includes('invalid token')) {
-    return 'Le lien a expiré ou n\'est plus valide. Demandez un nouveau lien.'
+  if (m.includes('token has expired') || m.includes('otp has expired') || m.includes('expired')) {
+    return 'Le code a expiré. Cliquez sur « Renvoyer le code » pour en obtenir un nouveau.'
+  }
+  if (m.includes('invalid token') || m.includes('invalid otp') || m.includes('token not found')) {
+    return 'Code incorrect. Vérifiez les chiffres et réessayez.'
   }
   return msg
 }

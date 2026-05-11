@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Mail, Lock, User as UserIcon, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { Mail, Lock, User as UserIcon, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/context/auth-context'
@@ -18,7 +18,6 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirmationSent, setConfirmationSent] = useState(false)
 
   if (loading) return <FullScreenSpinner />
   if (user) return <Navigate to="/" replace />
@@ -40,47 +39,22 @@ export default function SignUpPage() {
     }
 
     setSubmitting(true)
-    const { error, needsConfirmation } = await signUp(email.trim(), password, fullName.trim() || undefined)
+    const { error, needsConfirmation, userExists } = await signUp(email.trim(), password, fullName.trim() || undefined)
     setSubmitting(false)
 
+    if (userExists) {
+      navigate('/login', { replace: true, state: { email: email.trim(), notice: 'Cet email a déjà un compte. Connectez-vous.' } })
+      return
+    }
     if (error) {
       setError(translateError(error))
       return
     }
     if (needsConfirmation) {
-      setConfirmationSent(true)
+      navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`, { replace: true })
       return
     }
     navigate('/', { replace: true })
-  }
-
-  if (confirmationSent) {
-    return (
-      <AuthShell
-        title="Vérifiez vos emails"
-        subtitle="Un lien de confirmation a été envoyé."
-        footer={
-          <p className="text-[12px] text-muted-foreground">
-            <Link to="/login" className="font-medium text-[var(--brand)] hover:underline">
-              ← Retour à la connexion
-            </Link>
-          </p>
-        }
-      >
-        <div
-          className="mt-5 rounded-lg p-4 flex items-start gap-3"
-          style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
-        >
-          <CheckCircle2 size={18} strokeWidth={2} className="mt-0.5 shrink-0" />
-          <div className="text-xs leading-relaxed">
-            <p className="font-medium">Email envoyé à {email}</p>
-            <p className="mt-1 opacity-90">
-              Cliquez sur le lien dans l'email pour activer votre compte. Vérifiez aussi vos spams.
-            </p>
-          </div>
-        </div>
-      </AuthShell>
-    )
   }
 
   return (
@@ -201,7 +175,7 @@ export default function SignUpPage() {
           disabled={submitting || !hasSupabase}
           className="w-full h-10 mt-2"
           style={{
-            background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+            background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
             color: '#fff',
             border: 'none',
           }}

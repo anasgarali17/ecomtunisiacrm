@@ -5,6 +5,7 @@ import { DataProvider } from '@/context/data-context'
 import { LanguageProvider } from '@/context/i18n-context'
 import { AuthProvider } from '@/context/auth-context'
 import { ProtectedRoute } from '@/components/auth/protected-route'
+import { AdminRoute, ManagerRoute } from '@/components/auth/admin-route'
 import { AppShell } from '@/components/layout/app-shell'
 import DashboardPage from '@/app/dashboard'
 import MessengerPage from '@/app/messenger'
@@ -20,6 +21,7 @@ import DatabasePage from '@/app/database'
 import MapPage from '@/app/map'
 import LoginPage from '@/app/login'
 import SignUpPage from '@/app/signup'
+import VerifyEmailPage from '@/app/verify-email'
 import ForgotPasswordPage from '@/app/forgot-password'
 import ResetPasswordPage from '@/app/reset-password'
 import PrivacyPage from '@/app/privacy'
@@ -47,6 +49,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/data-deletion"   element={<DataDeletionPage />} />
         <Route path="/login"           element={<LoginPage />} />
         <Route path="/signup"          element={<SignUpPage />} />
+        <Route path="/verify-email"    element={<VerifyEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password"  element={<ResetPasswordPage />} />
         <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
@@ -59,8 +62,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/analytics"  element={<AnalyticsPage />} />
           <Route path="/inventory"  element={<InventoryPage />} />
           <Route path="/pages"      element={<PagesPage />} />
-          <Route path="/users"      element={<UsersPage />} />
-          <Route path="/database"   element={<DatabasePage />} />
+          <Route path="/users"      element={<ManagerRoute><UsersPage /></ManagerRoute>} />
+          <Route path="/database"   element={<AdminRoute><DatabasePage /></AdminRoute>} />
           <Route path="/settings"   element={<SettingsPage />} />
           <Route path="*"           element={<Navigate to="/" replace />} />
         </Route>

@@ -69,25 +69,43 @@ export function mapOrder(
     return 'pending'
   })() as Order['status']
 
+  const firstName = raw.first_name ?? null
+  const lastName = raw.last_name ?? null
   const customerName =
-    [raw.first_name, raw.last_name].filter(Boolean).join(' ').trim() ||
+    [firstName, lastName].filter(Boolean).join(' ').trim() ||
     raw.customer_name ||
     nameByPsid[String(raw.psid)] ||
     null
 
+  const address = raw.address ?? null
+  const city = raw.city ?? null
   const pageId = raw.page_id ? String(raw.page_id) : null
+  const quantity = raw.quantity ?? raw.qty
+  const qtyNum = typeof quantity === 'number' ? quantity : (parseInt(quantity, 10) || null)
+
   return {
     id: String(raw.id ?? `ord-${raw.psid ?? 'x'}`),
+    psid: raw.psid ? String(raw.psid) : null,
     customerName,
+    customerFirstName: firstName,
+    customerLastName: lastName,
     customerPhone: raw.phone ?? raw.customer_phone ?? null,
+    customerEmail: raw.email ?? raw.customer_email ?? null,
+    address,
+    city,
+    governorate: detectGovernorate(address ?? raw.governorate ?? city),
     product: productNames || null,
+    quantity: qtyNum,
     price: parseFloat(raw.price) || 0,
+    subtotal: subtotal || (parseFloat(raw.price) || 0),
+    deliveryFee: fee,
     totalAmount: total,
+    notes: raw.notes ?? raw.note ?? raw.comment ?? null,
     status,
     pageId,
     pageName: pageId ? (pageNameById[pageId] ?? `Page ${pageId.slice(-6)}`) : null,
-    governorate: detectGovernorate(raw.address ?? raw.governorate ?? raw.city),
     createdAt: raw.created_at ?? raw.order_date ?? new Date().toISOString(),
+    updatedAt: raw.updated_at ?? null,
   }
 }
 

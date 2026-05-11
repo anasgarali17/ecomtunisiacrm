@@ -123,7 +123,7 @@ export default function ForgotPasswordPage() {
           disabled={submitting || !hasSupabase}
           className="w-full h-10 mt-2"
           style={{
-            background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+            background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
             color: '#fff',
             border: 'none',
           }}

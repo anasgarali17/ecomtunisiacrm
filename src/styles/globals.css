@@ -18,11 +18,13 @@
   --text-secondary:    #57534E;
   --text-muted:        #A8A29E;
 
-  /* Brand — indigo */
-  --brand:             #6366F1;
-  --brand-hover:       #4F46E5;
-  --brand-soft:        #EEF2FF;
+  /* Brand — VARIO navy + gold accent */
+  --brand:             #0E2D5F;
+  --brand-hover:       #1A4080;
+  --brand-soft:        #E7EDF6;
   --brand-foreground:  #FFFFFF;
+  --accent-gold:       #C9A04E;
+  --accent-gold-soft:  #FBF1DD;
 
   /* Soft pastel KPI accents */
   --emerald-bg: #ECFDF5; --emerald-fg: #047857;
@@ -37,11 +39,11 @@
   --danger:  #EF4444; --danger-soft:  #FEF2F2;
   --info:    #3B82F6; --info-soft:    #EFF6FF;
 
-  /* Charts */
-  --chart-1: #6366F1;
-  --chart-2: #3B82F6;
-  --chart-3: #10B981;
-  --chart-4: #F59E0B;
+  /* Charts — anchored on VARIO navy + gold */
+  --chart-1: #0E2D5F;
+  --chart-2: #4D7BC0;
+  --chart-3: #C9A04E;
+  --chart-4: #10B981;
   --chart-5: #EC4899;
 
   /* Shadow & radii */
@@ -62,10 +64,12 @@
   --text-secondary:    #D6D3D1;
   --text-muted:        #78716C;
 
-  --brand:             #818CF8;
-  --brand-hover:       #A5B4FC;
-  --brand-soft:        rgba(99, 102, 241, 0.18);
-  --brand-foreground:  #0C0A09;
+  --brand:             #4D7BC0;
+  --brand-hover:       #7AA0DA;
+  --brand-soft:        rgba(77, 123, 192, 0.18);
+  --brand-foreground:  #FFFFFF;
+  --accent-gold:       #E0BC72;
+  --accent-gold-soft:  rgba(224, 188, 114, 0.18);
 
   --emerald-bg: rgba(16, 185, 129, 0.12);  --emerald-fg: #34D399;
   --blue-bg:    rgba(59, 130, 246, 0.12);  --blue-fg:    #60A5FA;
@@ -197,6 +201,8 @@
   --color-brand-hover:      var(--brand-hover);
   --color-brand-soft:       var(--brand-soft);
   --color-brand-foreground: var(--brand-foreground);
+  --color-accent-gold:      var(--accent-gold);
+  --color-accent-gold-soft: var(--accent-gold-soft);
 
   --color-success:          var(--success);
   --color-success-soft:     var(--success-soft);

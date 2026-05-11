@@ -129,7 +129,7 @@ export default function PagesPage() {
             onClick={() => void onConnect()}
             disabled={connecting}
             style={{
-              background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+              background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
               color: '#fff',
               border: 'none',
             }}

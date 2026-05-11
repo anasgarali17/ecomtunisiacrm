@@ -262,10 +262,10 @@ export function MessageThread({ conversation, messages, onMobileBack, onMobileSh
                         isCustomer
                           ? undefined
                           : {
-                              background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+                              background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
                               color: '#fff',
                               borderRadius: '18px 18px 4px 18px',
-                              boxShadow: '0 1px 2px rgba(0, 120, 255, 0.18)',
+                              boxShadow: '0 1px 2px rgba(14, 45, 95, 0.18)',
                               opacity: isPending ? 0.7 : 1,
                             }
                       }
@@ -307,7 +307,7 @@ export function MessageThread({ conversation, messages, onMobileBack, onMobileSh
             style={
               draft.trim() && !sending
                 ? {
-                    background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+                    background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
                     color: '#fff',
                     border: 'none',
                   }

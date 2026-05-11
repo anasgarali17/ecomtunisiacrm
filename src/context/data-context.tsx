@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSupabaseSync, type SyncState } from '@/hooks/useSupabaseSync'
+import { useAuth } from '@/context/auth-context'
 import {
   orders as mockOrders,
   conversations as mockConversations,
@@ -29,6 +30,7 @@ function readInitialFilter(): PageFilter {
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const sync = useSupabaseSync()
+  const { accessiblePageIds } = useAuth()
   const [pageFilter, setPageFilterState] = useState<PageFilter>(readInitialFilter)
 
   const setPageFilter = (p: PageFilter) => {
@@ -36,31 +38,54 @@ export function DataProvider({ children }: { children: ReactNode }) {
     try { window.localStorage.setItem(PAGE_FILTER_STORAGE_KEY, p) } catch {}
   }
 
+  // If the user loses access to the currently-selected page, drop the filter.
+  useEffect(() => {
+    if (accessiblePageIds === 'all') return
+    if (pageFilter !== 'all' && !accessiblePageIds.includes(pageFilter)) {
+      setPageFilter('all')
+    }
+  }, [accessiblePageIds, pageFilter])
+
   // Source data — fall back to mock when Supabase is empty
   const allOrders        = sync.orders.length        ? sync.orders        : mockOrders
   const allConversations = sync.conversations.length ? sync.conversations : mockConversations
   const allMessages      = Object.keys(sync.messages).length ? sync.messages : mockMessages
 
   const filtered = useMemo(() => {
+    // Step 1: enforce per-user page access for non-admins
+    const allowed = accessiblePageIds === 'all' ? null : new Set(accessiblePageIds)
+    const accessOrders        = allowed ? allOrders.filter((o) => { const pid = o.pageId; return pid !== null && allowed.has(pid) }) : allOrders
+    const accessConversations = allowed ? allConversations.filter((c) => { const pid = c.pageId; return pid !== null && allowed.has(pid) }) : allConversations
+    const accessProducts      = allowed
+      ? sync.products.filter((p) => p.pageId === null || allowed.has(p.pageId))
+      : sync.products
+    const accessPages         = allowed ? sync.pages.filter((p) => allowed.has(p.id)) : sync.pages
+
+    // Step 2: apply the user's current page-filter selection on top
     if (pageFilter === 'all') {
+      const visibleConvIds = new Set(accessConversations.map((c) => c.id))
+      const messages: typeof allMessages = {}
+      for (const id of Object.keys(allMessages)) {
+        if (visibleConvIds.has(id)) messages[id] = allMessages[id]
+      }
       return {
-        orders: allOrders,
-        conversations: allConversations,
-        messages: allMessages,
-        products: sync.products,
+        orders: accessOrders,
+        conversations: accessConversations,
+        messages,
+        products: accessProducts,
+        pages: accessPages,
       }
     }
-    const orders        = allOrders.filter((o) => o.pageId === pageFilter)
-    const conversations = allConversations.filter((c) => c.pageId === pageFilter)
-    const products      = sync.products.filter((p) => p.pageId === null || p.pageId === pageFilter)
-    // Trim messages to only conversations still visible
+    const orders        = accessOrders.filter((o) => o.pageId === pageFilter)
+    const conversations = accessConversations.filter((c) => c.pageId === pageFilter)
+    const products      = accessProducts.filter((p) => p.pageId === null || p.pageId === pageFilter)
     const visibleConvIds = new Set(conversations.map((c) => c.id))
     const messages: typeof allMessages = {}
     for (const id of Object.keys(allMessages)) {
       if (visibleConvIds.has(id)) messages[id] = allMessages[id]
     }
-    return { orders, conversations, messages, products }
-  }, [pageFilter, allOrders, allConversations, allMessages, sync.products])
+    return { orders, conversations, messages, products, pages: accessPages }
+  }, [pageFilter, accessiblePageIds, allOrders, allConversations, allMessages, sync.products, sync.pages])
 
   const value: ContextValue = {
     ...sync,
@@ -68,7 +93,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     orders:        filtered.orders,
     conversations: filtered.conversations,
     messages:      filtered.messages,
-    pages:         sync.pages,
+    pages:         filtered.pages,
     pageFilter,
     setPageFilter,
   }

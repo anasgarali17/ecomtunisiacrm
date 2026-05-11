@@ -1,4 +1,4 @@
-import { Search, Sun, Moon, Bell, RefreshCw, Languages, Menu, Check, Facebook, ChevronDown, LogOut, User } from 'lucide-react'
+import { Search, Sun, Moon, Bell, Languages, Menu, Check, Facebook, ChevronDown, LogOut, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
@@ -64,8 +64,6 @@ export function Topbar({ onMenuClick }: TopbarProps) {
       <div className="flex-1" />
 
       <PageFilterMenu />
-
-      <SyncPill />
 
       {/* Actions */}
       <LanguageMenu lang={lang} setLang={setLang} />
@@ -369,42 +367,3 @@ function PageFilterMenu() {
   )
 }
 
-function SyncPill() {
-  const { source, loading, lastSyncAt, error, refresh } = useData()
-  const { t, lang } = useI18n()
-
-  const cfg = (() => {
-    if (loading)               return { label: t('sync.loading'),  bg: 'var(--amber-bg)',     fg: 'var(--amber-fg)',     dot: 'var(--warning)', pulse: true }
-    if (error)                 return { label: t('sync.error'),    bg: 'var(--rose-bg)',      fg: 'var(--rose-fg)',      dot: 'var(--danger)',  pulse: false }
-    if (source === 'supabase') return { label: t('sync.supabase'), bg: 'var(--success-soft)', fg: 'var(--success)',      dot: 'var(--success)', pulse: true }
-    if (source === 'mixed')    return { label: t('sync.mixed'),    bg: 'var(--amber-bg)',     fg: 'var(--amber-fg)',     dot: 'var(--warning)', pulse: false }
-    return { label: t('sync.mock'), bg: 'var(--surface-2)', fg: 'var(--text-secondary)', dot: 'var(--text-muted)', pulse: false }
-  })()
-
-  const tooltip = error
-    ? `${t('sync.error')} : ${error}`
-    : lastSyncAt
-    ? `${t('sync.lastSync')} : ${lastSyncAt.toLocaleTimeString(lang === 'ar' ? 'ar-TN' : lang === 'en' ? 'en-US' : 'fr-FR')}`
-    : ''
-
-  return (
-    <button
-      onClick={() => refresh()}
-      title={tooltip}
-      className="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full text-[11px] font-medium transition-opacity hover:opacity-80"
-      style={{ background: cfg.bg, color: cfg.fg }}
-    >
-      {loading ? (
-        <RefreshCw size={10} strokeWidth={2} className="animate-spin" />
-      ) : (
-        <span className="relative inline-flex w-1.5 h-1.5">
-          {cfg.pulse && (
-            <span className="absolute inline-flex w-full h-full rounded-full opacity-60 animate-ping" style={{ background: cfg.dot }} />
-          )}
-          <span className="relative inline-flex w-1.5 h-1.5 rounded-full" style={{ background: cfg.dot }} />
-        </span>
-      )}
-      {cfg.label}
-    </button>
-  )
-}

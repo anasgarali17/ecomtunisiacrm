@@ -3,16 +3,27 @@ export type OrderStatus =
 
 export interface Order {
   id: string
+  psid: string | null
   customerName: string | null
+  customerFirstName: string | null
+  customerLastName: string | null
   customerPhone: string | null
+  customerEmail: string | null
+  address: string | null
+  city: string | null
+  governorate: string | null
   product: string | null
+  quantity: number | null
   price: number
+  subtotal: number
+  deliveryFee: number
   totalAmount: number
+  notes: string | null
   status: OrderStatus
   pageId: string | null
   pageName: string | null
-  governorate: string | null
   createdAt: string
+  updatedAt: string | null
 }
 
 export interface Conversation {

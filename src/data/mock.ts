@@ -23,13 +23,25 @@ export const conversations: Conversation[] = [
   { id: 'c6', psid: '700006', pageId: null, customerName: null,                pageName: 'Mobile City Tunis',  status: 'open',      lastMessage: 'slm',                                     lastActive: ts(0, 2),  tags: [] },
 ]
 
+const baseOrder = {
+  psid: null,
+  customerFirstName: null,
+  customerLastName: null,
+  customerEmail: null,
+  address: null,
+  city: null,
+  quantity: 1,
+  notes: null,
+  updatedAt: null,
+}
+
 export const orders: Order[] = [
-  { id: 'ORD-2841', customerName: 'Youssef Ben Ali',  customerPhone: '95160817', product: 'Airpods Pro 2 ANC',     price: 25,    totalAmount: 32,    status: 'pending',    pageId: null, pageName: 'Mobile City Tunis',  governorate: 'Nabeul',   createdAt: ts(0, 30) },
-  { id: 'ORD-2840', customerName: 'Rim Khelifi',      customerPhone: '27870711', product: 'Smartwatch Y68',         price: 17.9,  totalAmount: 24.9,  status: 'delivered',  pageId: null, pageName: 'Mobile City Sousse', governorate: 'Sousse',   createdAt: ts(2)    },
-  { id: 'ORD-2839', customerName: 'Ines Belhaj',      customerPhone: '55443322', product: 'Cable 4en1 GA-03',       price: 15,    totalAmount: 22,    status: 'shipped',    pageId: null, pageName: 'Mobile City Sfax',   governorate: 'Sfax',     createdAt: ts(5)    },
-  { id: 'ORD-2838', customerName: 'Mariem Dridi',     customerPhone: '22334455', product: 'Airpods 4',              price: 29,    totalAmount: 36,    status: 'confirmed',  pageId: null, pageName: 'Mobile City Tunis',  governorate: 'Ariana',   createdAt: ts(8)    },
-  { id: 'ORD-2837', customerName: 'Walid Saidi',      customerPhone: '99887766', product: 'Console Game Stick 4K',  price: 79,    totalAmount: 86,    status: 'processing', pageId: null, pageName: 'Mobile City Sousse', governorate: 'Monastir', createdAt: ts(6)    },
-  { id: 'ORD-2836', customerName: 'Nour Hamdi',       customerPhone: '55667788', product: 'Camera 360 1080P',       price: 45,    totalAmount: 52,    status: 'delivered',  pageId: null, pageName: 'Mobile City Sfax',   governorate: 'Gabes',    createdAt: ts(72)   },
+  { ...baseOrder, id: 'ORD-2841', customerName: 'Youssef Ben Ali',  customerPhone: '95160817', product: 'Airpods Pro 2 ANC',     price: 25,    subtotal: 25,    deliveryFee: 7, totalAmount: 32,    status: 'pending',    pageId: null, pageName: 'Mobile City Tunis',  governorate: 'Nabeul',   createdAt: ts(0, 30) },
+  { ...baseOrder, id: 'ORD-2840', customerName: 'Rim Khelifi',      customerPhone: '27870711', product: 'Smartwatch Y68',         price: 17.9,  subtotal: 17.9,  deliveryFee: 7, totalAmount: 24.9,  status: 'delivered',  pageId: null, pageName: 'Mobile City Sousse', governorate: 'Sousse',   createdAt: ts(2)    },
+  { ...baseOrder, id: 'ORD-2839', customerName: 'Ines Belhaj',      customerPhone: '55443322', product: 'Cable 4en1 GA-03',       price: 15,    subtotal: 15,    deliveryFee: 7, totalAmount: 22,    status: 'shipped',    pageId: null, pageName: 'Mobile City Sfax',   governorate: 'Sfax',     createdAt: ts(5)    },
+  { ...baseOrder, id: 'ORD-2838', customerName: 'Mariem Dridi',     customerPhone: '22334455', product: 'Airpods 4',              price: 29,    subtotal: 29,    deliveryFee: 7, totalAmount: 36,    status: 'confirmed',  pageId: null, pageName: 'Mobile City Tunis',  governorate: 'Ariana',   createdAt: ts(8)    },
+  { ...baseOrder, id: 'ORD-2837', customerName: 'Walid Saidi',      customerPhone: '99887766', product: 'Console Game Stick 4K',  price: 79,    subtotal: 79,    deliveryFee: 7, totalAmount: 86,    status: 'processing', pageId: null, pageName: 'Mobile City Sousse', governorate: 'Monastir', createdAt: ts(6)    },
+  { ...baseOrder, id: 'ORD-2836', customerName: 'Nour Hamdi',       customerPhone: '55667788', product: 'Camera 360 1080P',       price: 45,    subtotal: 45,    deliveryFee: 7, totalAmount: 52,    status: 'delivered',  pageId: null, pageName: 'Mobile City Sfax',   governorate: 'Gabes',    createdAt: ts(72)   },
 ]
 
 export const messages: Record<string, Message[]> = {

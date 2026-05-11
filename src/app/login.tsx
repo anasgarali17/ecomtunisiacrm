@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Mail, Lock, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, AlertCircle, Info, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/context/auth-context'
@@ -11,13 +11,15 @@ export default function LoginPage() {
   const { user, loading, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const state = location.state as { from?: string; email?: string; notice?: string } | null
+  const from = state?.from ?? '/'
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(state?.email ?? '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(state?.notice ?? null)
 
   if (loading) return <FullScreenSpinner />
   if (user) return <Navigate to={from} replace />
@@ -25,6 +27,7 @@ export default function LoginPage() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     if (!email.trim() || !password) {
       setError('Veuillez saisir votre email et mot de passe.')
       return
@@ -62,6 +65,16 @@ export default function LoginPage() {
             Supabase n'est pas configuré. Ajoutez <code className="font-mono">VITE_SUPABASE_URL</code> et{' '}
             <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> dans votre <code className="font-mono">.env</code>.
           </span>
+        </div>
+      )}
+
+      {notice && (
+        <div
+          className="mt-4 rounded-lg p-3 flex items-start gap-2 text-xs"
+          style={{ background: 'rgba(0,120,255,0.08)', color: 'var(--brand)' }}
+        >
+          <Info size={14} strokeWidth={2} className="mt-0.5 shrink-0" />
+          <span>{notice}</span>
         </div>
       )}
 
@@ -139,7 +152,7 @@ export default function LoginPage() {
           disabled={submitting || !hasSupabase}
           className="w-full h-10 mt-2"
           style={{
-            background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+            background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
             color: '#fff',
             border: 'none',
           }}

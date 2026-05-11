@@ -55,9 +55,9 @@ export function CustomerDetails({ conversation, orders, onMobileBack }: Props) {
             width: 64,
             height: 64,
             borderRadius: 999,
-            background: 'linear-gradient(135deg, #00C6FF 0%, #0078FF 100%)',
+            background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
             color: '#fff',
-            boxShadow: '0 4px 12px rgba(0, 120, 255, 0.25)',
+            boxShadow: '0 4px 12px rgba(14, 45, 95, 0.25)',
           }}
         >
           {name.charAt(0).toUpperCase()}

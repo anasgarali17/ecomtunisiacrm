@@ -121,7 +121,7 @@ export function ConversationList({
                   'w-full text-left flex items-start gap-3 px-4 py-3 border-b border-[var(--border)] transition-colors',
                   active ? '' : 'hover:bg-[var(--surface-2)]',
                 )}
-                style={active ? { background: 'rgba(0, 120, 255, 0.08)' } : undefined}
+                style={active ? { background: 'rgba(14, 45, 95, 0.08)' } : undefined}
               >
                 <div className="relative shrink-0">
                   <div

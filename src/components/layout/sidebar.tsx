@@ -3,12 +3,20 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, MessageSquare, AlertTriangle, ShoppingCart,
   Map, Users, BarChart3, Package, Globe, UserCog,
-  Database, Settings, Zap, X,
+  Database, Settings, X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useI18n, type TKey } from '@/context/i18n-context'
+import { useAuth } from '@/context/auth-context'
+import { VarioLogo } from '@/components/brand/vario-logo'
 
-type NavItem = { to: string; key: TKey; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> }
+type NavItem = {
+  to: string
+  key: TKey
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>
+  adminOnly?: boolean
+  managerOnly?: boolean
+}
 
 const NAV: NavItem[] = [
   { to: '/',           key: 'nav.dashboard', icon: LayoutDashboard },
@@ -20,8 +28,8 @@ const NAV: NavItem[] = [
   { to: '/analytics',  key: 'nav.analytics', icon: BarChart3 },
   { to: '/inventory',  key: 'nav.inventory', icon: Package },
   { to: '/pages',      key: 'nav.pages',     icon: Globe },
-  { to: '/users',      key: 'nav.users',     icon: UserCog },
-  { to: '/database',   key: 'nav.database',  icon: Database },
+  { to: '/users',      key: 'nav.users',     icon: UserCog, managerOnly: true },
+  { to: '/database',   key: 'nav.database',  icon: Database, adminOnly: true },
 ]
 
 interface SidebarProps {
@@ -31,6 +39,12 @@ interface SidebarProps {
 
 export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   const { t } = useI18n()
+  const { isAdmin, isManager } = useAuth()
+  const visibleNav = NAV.filter((item) => {
+    if (item.adminOnly && !isAdmin) return false
+    if (item.managerOnly && !isManager) return false
+    return true
+  })
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -66,18 +80,9 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
         )}
         style={{ background: 'var(--surface)' }}
       >
-        <div className="h-14 flex items-center justify-between gap-2.5 px-5 border-b border-border">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="flex items-center justify-center"
-              style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--brand)' }}
-            >
-              <Zap size={16} strokeWidth={2.5} color="#fff" />
-            </div>
-            <div className="flex items-baseline gap-1.5 leading-none">
-              <span className="text-[15px] font-semibold tracking-tight text-foreground">Vario</span>
-              <span className="text-[15px] font-semibold tracking-tight" style={{ color: 'var(--brand)' }}>CRM</span>
-            </div>
+        <div className="h-14 flex items-center justify-between gap-2.5 px-4 border-b border-border">
+          <div className="flex items-center min-w-0">
+            <VarioLogo size={40} radius={8} />
           </div>
           <button
             type="button"
@@ -90,7 +95,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
-          {NAV.map(({ to, key, icon: Icon }) => (
+          {visibleNav.map(({ to, key, icon: Icon }) => (
             <NavItemRow key={to} to={to} label={t(key)} Icon={Icon} onNavigate={onMobileClose} />
           ))}
         </nav>
