@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { supabase, hasSupabase } from '@/lib/supabase'
-import { loginWithFacebook, subscribePage, unsubscribePage } from '@/lib/facebook-sdk'
+import { loadFB, loginWithFacebook, subscribePage, unsubscribePage } from '@/lib/facebook-sdk'
 import { exchangeToken, backfillConversations, refreshNames } from '@/lib/meta-api'
 
 interface DbPage {
@@ -26,6 +26,8 @@ export default function PagesPage() {
   const [syncResult, setSyncResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [sdkStatus, setSdkStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [sdkError, setSdkError] = useState<string | null>(null)
 
   const refresh = async () => {
     if (!hasSupabase) return
@@ -40,6 +42,20 @@ export default function PagesPage() {
   }
 
   useEffect(() => { void refresh() }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    setSdkStatus('loading')
+    setSdkError(null)
+    loadFB()
+      .then(() => { if (!cancelled) setSdkStatus('ready') })
+      .catch((e: any) => {
+        if (cancelled) return
+        setSdkStatus('error')
+        setSdkError(e?.message ?? String(e))
+      })
+    return () => { cancelled = true }
+  }, [])
 
   const onConnect = async () => {
     setError(null)
@@ -115,7 +131,25 @@ export default function PagesPage() {
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{t('pages.title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t('pages.subtitle')}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border"
+            title={sdkError ?? (sdkStatus === 'ready' ? 'Facebook JS SDK initialisé (v21.0)' : 'Initialisation du SDK Facebook…')}
+            style={{
+              background: sdkStatus === 'ready' ? 'var(--emerald-bg)' : sdkStatus === 'error' ? 'var(--danger-bg, #FEE2E2)' : 'var(--muted-bg, #F3F4F6)',
+              color: sdkStatus === 'ready' ? 'var(--emerald-fg)' : sdkStatus === 'error' ? 'var(--danger)' : 'var(--muted-fg, #6B7280)',
+              borderColor: sdkStatus === 'ready' ? 'var(--emerald-fg)' : sdkStatus === 'error' ? 'var(--danger)' : 'var(--border)',
+            }}
+          >
+            <span
+              className={sdkStatus === 'loading' ? 'animate-pulse' : ''}
+              style={{
+                width: 6, height: 6, borderRadius: 999,
+                background: sdkStatus === 'ready' ? 'var(--emerald-fg)' : sdkStatus === 'error' ? 'var(--danger)' : '#9CA3AF',
+              }}
+            />
+            {sdkStatus === 'ready' ? 'SDK Facebook prêt' : sdkStatus === 'error' ? 'SDK indisponible' : 'SDK en chargement…'}
+          </div>
           <Button variant="ghost" size="sm" onClick={() => void refresh()} disabled={loading}>
             <RefreshCw size={14} strokeWidth={1.75} className={loading ? 'animate-spin' : ''} />
             Actualiser
@@ -127,11 +161,13 @@ export default function PagesPage() {
           <Button
             size="sm"
             onClick={() => void onConnect()}
-            disabled={connecting}
+            disabled={connecting || sdkStatus !== 'ready'}
+            title={sdkStatus !== 'ready' ? (sdkError ?? 'SDK Facebook non prêt') : undefined}
             style={{
               background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
               color: '#fff',
               border: 'none',
+              opacity: sdkStatus !== 'ready' ? 0.6 : 1,
             }}
           >
             <Plus size={14} strokeWidth={1.75} />
