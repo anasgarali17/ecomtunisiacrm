@@ -1,6 +1,30 @@
-// Server-side calls (via n8n) to exchange tokens and persist pages.
+// Server-side calls to exchange tokens and persist pages.
+// Routes to either Supabase Edge Functions (VITE_USE_EDGE_FUNCTIONS=1)
+// or to n8n webhooks (default).
+
+import { supabase, hasSupabase } from './supabase'
 
 const N8N_BASE = import.meta.env.VITE_N8N_BASE_URL as string | undefined
+const USE_EDGE = import.meta.env.VITE_USE_EDGE_FUNCTIONS === '1'
+
+async function callEdge<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  if (!hasSupabase || !supabase) throw new Error('Supabase not configured')
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) throw new Error(error.message)
+  return data as T
+}
+
+async function callN8n<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  if (!N8N_BASE) throw new Error('VITE_N8N_BASE_URL not set')
+  const res = await fetch(`${N8N_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json?.error ?? `n8n error (${res.status})`)
+  return json as T
+}
 
 export interface ExchangeResponse {
   ok: boolean
@@ -9,16 +33,9 @@ export interface ExchangeResponse {
 }
 
 export async function exchangeToken(shortLivedToken: string, fbUserId: string): Promise<ExchangeResponse> {
-  if (!N8N_BASE) throw new Error('VITE_N8N_BASE_URL not set')
-  const url = `${N8N_BASE}/webhook/oauth/exchange`
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ shortLivedToken, fbUserId }),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json?.error ?? `n8n error (${res.status})`)
-  return json as ExchangeResponse
+  return USE_EDGE
+    ? callEdge<ExchangeResponse>('oauth-exchange', { shortLivedToken, fbUserId })
+    : callN8n<ExchangeResponse>('/webhook/oauth/exchange', { shortLivedToken, fbUserId })
 }
 
 export interface BackfillResponse {
@@ -28,16 +45,9 @@ export interface BackfillResponse {
 }
 
 export async function backfillConversations(pageId: string, pageAccessToken: string): Promise<BackfillResponse> {
-  if (!N8N_BASE) throw new Error('VITE_N8N_BASE_URL not set')
-  const url = `${N8N_BASE}/webhook/backfill/conversations`
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pageId, pageAccessToken }),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json?.error ?? `n8n error (${res.status})`)
-  return json as BackfillResponse
+  return USE_EDGE
+    ? callEdge<BackfillResponse>('backfill-conversations', { pageId, pageAccessToken })
+    : callN8n<BackfillResponse>('/webhook/backfill/conversations', { pageId, pageAccessToken })
 }
 
 export interface RefreshNamesResponse {
@@ -49,14 +59,8 @@ export interface RefreshNamesResponse {
 }
 
 export async function refreshNames(pageId?: string): Promise<RefreshNamesResponse> {
-  if (!N8N_BASE) throw new Error('VITE_N8N_BASE_URL not set')
-  const url = `${N8N_BASE}/webhook/names/refresh`
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(pageId ? { pageId } : {}),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json?.error ?? `n8n error (${res.status})`)
-  return json as RefreshNamesResponse
+  const body = pageId ? { pageId } : {}
+  return USE_EDGE
+    ? callEdge<RefreshNamesResponse>('refresh-names', body)
+    : callN8n<RefreshNamesResponse>('/webhook/names/refresh', body)
 }

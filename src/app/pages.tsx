@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/context/i18n-context'
-import { Facebook, Plus, Power, RefreshCw, AlertCircle, Check, UserCheck } from 'lucide-react'
+import { Facebook, Plus, Power, RefreshCw, AlertCircle, Check, UserCheck, KeyRound, ExternalLink, X } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { supabase, hasSupabase } from '@/lib/supabase'
-import { loadFB, loginWithFacebook, subscribePage, unsubscribePage } from '@/lib/facebook-sdk'
+import { loadFB, loginWithFacebook, subscribePage, unsubscribePage, validatePageToken } from '@/lib/facebook-sdk'
 import { exchangeToken, backfillConversations, refreshNames } from '@/lib/meta-api'
 
 interface DbPage {
@@ -28,6 +28,11 @@ export default function PagesPage() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [sdkStatus, setSdkStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [sdkError, setSdkError] = useState<string | null>(null)
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualPageId, setManualPageId] = useState('')
+  const [manualToken, setManualToken] = useState('')
+  const [manualBusy, setManualBusy] = useState(false)
+  const [manualError, setManualError] = useState<string | null>(null)
 
   const refresh = async () => {
     if (!hasSupabase) return
@@ -74,6 +79,48 @@ export default function PagesPage() {
       setError(e?.message ?? String(e))
     } finally {
       setConnecting(false)
+    }
+  }
+
+  const onManualSubmit = async () => {
+    setManualError(null)
+    const pageId = manualPageId.trim()
+    const token = manualToken.trim()
+    if (!pageId || !token) {
+      setManualError('Page ID et token requis.')
+      return
+    }
+    if (!hasSupabase || !supabase) {
+      setManualError('Supabase n\'est pas configuré.')
+      return
+    }
+    setManualBusy(true)
+    try {
+      const info = await validatePageToken(pageId, token)
+      const { error: upErr } = await supabase
+        .from('pages')
+        .upsert(
+          {
+            id: info.id,
+            name: info.name,
+            access_token: token,
+            is_active: true,
+            subscribed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' },
+        )
+      if (upErr) throw upErr
+      try { await subscribePage(info.id, token) } catch { /* page may already be subscribed */ }
+      void backfillConversations(info.id, token)
+      setManualOpen(false)
+      setManualPageId('')
+      setManualToken('')
+      await refresh()
+    } catch (e: any) {
+      setManualError(e?.message ?? String(e))
+    } finally {
+      setManualBusy(false)
     }
   }
 
@@ -157,6 +204,15 @@ export default function PagesPage() {
           <Button variant="outline" size="sm" onClick={() => void onSyncNames()} disabled={syncing}>
             <UserCheck size={14} strokeWidth={1.75} className={syncing ? 'animate-pulse' : ''} />
             {syncing ? 'Synchronisation…' : 'Synchroniser noms'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setManualError(null); setManualOpen(true) }}
+            title="Coller un Page Access Token (utile en attendant l'approbation Meta)"
+          >
+            <KeyRound size={14} strokeWidth={1.75} />
+            Token manuel
           </Button>
           <Button
             size="sm"
@@ -260,6 +316,118 @@ export default function PagesPage() {
           </Card>
         ))}
       </div>
+
+      {manualOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(15, 23, 42, 0.55)' }}
+          onClick={() => !manualBusy && setManualOpen(false)}
+        >
+          <div
+            className="bg-background rounded-xl shadow-2xl max-w-lg w-full overflow-hidden"
+            style={{ border: '1px solid var(--border)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border)]">
+              <div>
+                <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                  <KeyRound size={16} strokeWidth={1.75} />
+                  Connecter avec un Page Access Token
+                </h2>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Utile en attendant l'approbation Meta (Advanced Access). Le token est stocké chiffré dans Supabase.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !manualBusy && setManualOpen(false)}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Fermer"
+              >
+                <X size={18} strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div className="px-5 py-4 space-y-4">
+              <div>
+                <label className="text-xs font-medium text-foreground block mb-1.5">Page ID</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={manualPageId}
+                  onChange={(e) => setManualPageId(e.target.value)}
+                  placeholder="101234567890123"
+                  disabled={manualBusy}
+                  className="w-full text-sm font-mono px-3 py-2 rounded-md border border-[var(--border)] bg-background focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Visible dans Facebook → page → À propos → ID de la page.
+                </p>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-foreground block mb-1.5">Page Access Token (long-lived)</label>
+                <textarea
+                  value={manualToken}
+                  onChange={(e) => setManualToken(e.target.value)}
+                  placeholder="EAABwzLix..."
+                  disabled={manualBusy}
+                  rows={3}
+                  className="w-full text-xs font-mono px-3 py-2 rounded-md border border-[var(--border)] bg-background focus:outline-none focus:ring-2 focus:ring-[var(--brand)] resize-none"
+                />
+                <a
+                  href="https://developers.facebook.com/tools/explorer/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-[var(--brand)] hover:underline mt-1"
+                >
+                  Générer un token via Graph API Explorer
+                  <ExternalLink size={11} strokeWidth={1.75} />
+                </a>
+              </div>
+
+              {manualError && (
+                <div
+                  className="text-xs px-3 py-2 rounded-md flex items-start gap-2"
+                  style={{ background: 'var(--danger-bg, #FEE2E2)', color: 'var(--danger)' }}
+                >
+                  <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                  <span>{manualError}</span>
+                </div>
+              )}
+
+              <details className="text-[11px] text-muted-foreground">
+                <summary className="cursor-pointer hover:text-foreground">Comment obtenir un long-lived Page Access Token</summary>
+                <ol className="mt-2 space-y-1 pl-4 list-decimal">
+                  <li>Ouvrir Graph API Explorer (lien ci-dessus)</li>
+                  <li>Sélectionner votre app, puis "Get User Access Token" avec scopes <code className="text-foreground">pages_show_list, pages_manage_metadata, pages_messaging</code></li>
+                  <li>Cliquer "Generate Access Token" → autoriser</li>
+                  <li>Dans le menu déroulant, choisir le token de la page voulue</li>
+                  <li>Aller dans Access Token Debugger pour échanger en long-lived (60 jours)</li>
+                </ol>
+              </details>
+            </div>
+
+            <div className="px-5 py-3 border-t border-[var(--border)] flex items-center justify-end gap-2 bg-[var(--brand-soft)]">
+              <Button variant="ghost" size="sm" onClick={() => setManualOpen(false)} disabled={manualBusy}>
+                Annuler
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => void onManualSubmit()}
+                disabled={manualBusy || !manualPageId.trim() || !manualToken.trim()}
+                style={{
+                  background: 'linear-gradient(135deg, #1A4080 0%, #0E2D5F 100%)',
+                  color: '#fff',
+                  border: 'none',
+                }}
+              >
+                {manualBusy ? 'Validation…' : 'Connecter la page'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

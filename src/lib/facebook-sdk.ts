@@ -82,6 +82,28 @@ export async function getLoginStatus(): Promise<{ connected: boolean; fbUserId?:
   })
 }
 
+export interface PageTokenInfo {
+  id: string
+  name: string
+  category?: string
+  tasks?: string[]
+}
+
+// Verify a manually-pasted Page Access Token by calling Graph API directly.
+// Throws if invalid; returns the page metadata if valid.
+export async function validatePageToken(pageId: string, pageAccessToken: string): Promise<PageTokenInfo> {
+  const url = `https://graph.facebook.com/v21.0/${pageId}?fields=id,name,category,tasks&access_token=${encodeURIComponent(pageAccessToken)}`
+  const res = await fetch(url)
+  const json = await res.json()
+  if (!res.ok || json.error) {
+    throw new Error(json.error?.message ?? `Token invalide (${res.status})`)
+  }
+  if (String(json.id) !== String(pageId)) {
+    throw new Error(`Le token n'appartient pas à la page ${pageId} (token pour ${json.id})`)
+  }
+  return json as PageTokenInfo
+}
+
 // Subscribe a page to the app's webhooks (messages, messaging_postbacks).
 // Uses the page access token returned by /me/accounts.
 export async function subscribePage(pageId: string, pageAccessToken: string): Promise<void> {

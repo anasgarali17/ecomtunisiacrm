@@ -1,0 +1,10 @@
+project_id = "vario-crm"
+
+[functions.oauth-exchange]
+verify_jwt = false
+
+[functions.refresh-names]
+verify_jwt = true
+
+[functions.backfill-conversations]
+verify_jwt = true
