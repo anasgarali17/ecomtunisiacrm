@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useI18n } from '@/context/i18n-context'
 import {
-  Search, Filter, Download, X, Phone, MapPin, Package, Calendar, Mail, Home,
+  Search, Download, X, Phone, MapPin, Package, Calendar, Mail, Home,
   ShoppingBag, CheckCircle, Truck, Clock, Copy, MessageSquare, Hash, Globe,
-  StickyNote, ChevronDown, Check, Loader2,
+  StickyNote, ChevronDown, Check, Loader2, List, Columns3, ShieldAlert,
 } from 'lucide-react'
+import { scoreOrder, RISK_META, type RiskLevel, type RiskResult } from '@/lib/risk'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,18 +17,28 @@ import { KpiCard } from '@/components/ui/kpi-card'
 import { supabase, hasSupabase } from '@/lib/supabase'
 import type { Order, OrderStatus } from '@/types'
 
-const STATUS_CFG: Record<OrderStatus, { label: string; tone: 'emerald' | 'blue' | 'amber' | 'purple' | 'rose' }> = {
-  pending:    { label: 'En attente',  tone: 'amber'   },
-  confirmed:  { label: 'Confirmée',   tone: 'blue'    },
-  processing: { label: 'Traitement',  tone: 'purple'  },
-  shipped:    { label: 'Expédiée',    tone: 'blue'    },
-  delivered:  { label: 'Livrée',      tone: 'emerald' },
-  cancelled:  { label: 'Annulée',     tone: 'rose'    },
+const STATUS_CFG: Record<OrderStatus, { label: string; tone: 'emerald' | 'blue' | 'amber' | 'purple' | 'rose' | 'neutral' }> = {
+  pending:          { label: 'Nouvelle',       tone: 'amber'   },
+  confirmed:        { label: 'Confirmée',      tone: 'blue'    },
+  processing:       { label: 'Préparation',    tone: 'purple'  },
+  shipped:          { label: 'Expédiée',       tone: 'blue'    },
+  out_for_delivery: { label: 'En livraison',   tone: 'purple'  },
+  delivered:        { label: 'Livrée',         tone: 'emerald' },
+  paid:             { label: 'Payée',          tone: 'emerald' },
+  returned:         { label: 'Retournée',      tone: 'rose'    },
+  cancelled:        { label: 'Annulée',        tone: 'rose'    },
 }
 
 const STATUS_OPTIONS: Array<'all' | OrderStatus> = [
-  'all', 'pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled',
+  'all', 'pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'paid', 'returned', 'cancelled',
 ]
+
+const KANBAN_COLS: OrderStatus[] = [
+  'pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'paid', 'returned', 'cancelled',
+]
+
+const DATE_RANGES: Record<string, number> = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, '90d': 90 * 864e5 }
+const DATE_LABELS: Record<string, string> = { all: 'Toute période', '24h': "Aujourd'hui", '7d': '7 jours', '30d': '30 jours', '90d': '90 jours' }
 
 export default function OrdersPage() {
   const { t } = useI18n()
@@ -35,10 +46,50 @@ export default function OrdersPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<'all' | OrderStatus>('all')
   const [page, setPage] = useState<'all' | string>('all')
+  const [productF, setProductF] = useState<string>('all')
+  const [zoneF, setZoneF] = useState<string>('all')
+  const [dateF, setDateF] = useState<string>('all')
+  const [riskF, setRiskF] = useState<'all' | RiskLevel>('all')
+  const [view, setView] = useState<'list' | 'kanban'>(() =>
+    (localStorage.getItem('vario-orders-view') as 'list' | 'kanban') || 'list',
+  )
   const [selected, setSelected] = useState<Order | null>(null)
+  const [blacklist, setBlacklist] = useState<{ phones: Set<string>; psids: Set<string> }>({ phones: new Set(), psids: new Set() })
+
+  useEffect(() => {
+    if (!hasSupabase) return
+    supabase!.from('blacklist').select('phone,psid').then(({ data }) => {
+      if (!data) return
+      setBlacklist({
+        phones: new Set(data.map((r) => r.phone).filter(Boolean) as string[]),
+        psids: new Set(data.map((r) => String(r.psid)).filter((s) => s && s !== 'null')),
+      })
+    })
+  }, [])
+
+  const setViewPersist = (v: 'list' | 'kanban') => {
+    setView(v)
+    localStorage.setItem('vario-orders-view', v)
+  }
+
+  // Rule-based risk per order, computed against the full order history.
+  const riskById = useMemo(() => {
+    const m = new Map<string, RiskResult>()
+    for (const o of allOrders) m.set(o.id, scoreOrder(o, allOrders, blacklist.phones, blacklist.psids))
+    return m
+  }, [allOrders, blacklist])
 
   const pages = useMemo(
     () => Array.from(new Set(allOrders.map((o) => o.pageName).filter(Boolean) as string[])),
+    [allOrders],
+  )
+  const products = useMemo(() => {
+    const set = new Set<string>()
+    for (const o of allOrders) for (const p of (o.product ?? '').split(',').map((s) => s.trim()).filter(Boolean)) set.add(p)
+    return [...set].sort()
+  }, [allOrders])
+  const zones = useMemo(
+    () => Array.from(new Set(allOrders.map((o) => o.governorate).filter(Boolean) as string[])).sort(),
     [allOrders],
   )
 
@@ -46,11 +97,18 @@ export default function OrdersPage() {
     return allOrders.filter((o) => {
       if (status !== 'all' && o.status !== status) return false
       if (page !== 'all' && o.pageName !== page) return false
+      if (productF !== 'all' && !(o.product ?? '').toLowerCase().includes(productF.toLowerCase())) return false
+      if (zoneF !== 'all' && o.governorate !== zoneF) return false
+      if (dateF !== 'all') {
+        const cutoff = Date.now() - DATE_RANGES[dateF]
+        if (new Date(o.createdAt).getTime() < cutoff) return false
+      }
+      if (riskF !== 'all' && riskById.get(o.id)?.level !== riskF) return false
       if (!query.trim()) return true
-      const hay = `${safeName(o.customerName)} ${o.product ?? ''} ${o.id} ${o.customerPhone ?? ''}`.toLowerCase()
+      const hay = `${safeName(o.customerName)} ${o.product ?? ''} ${o.id} ${o.customerPhone ?? ''} ${o.governorate ?? ''}`.toLowerCase()
       return hay.includes(query.toLowerCase())
     })
-  }, [query, status, page, allOrders])
+  }, [query, status, page, productF, zoneF, dateF, riskF, allOrders, riskById])
 
   const totalRev = filtered.reduce((s, o) => s + o.totalAmount, 0)
   const counts = {
@@ -67,7 +125,7 @@ export default function OrdersPage() {
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{t('orders.title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t('orders.subtitle')}</p>
         </div>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" onClick={() => exportCsv(filtered)}>
           <Download size={14} strokeWidth={1.75} />
           Exporter CSV
         </Button>
@@ -85,27 +143,49 @@ export default function OrdersPage() {
       <Card>
         <CardContent className="p-4 space-y-3">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="relative flex-1 min-w-[260px]">
+            <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} strokeWidth={1.75} />
               <Input
-                placeholder="Rechercher par client, produit, ID, téléphone…"
+                placeholder="Rechercher par client, produit, ID, téléphone, zone…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="pl-9"
               />
             </div>
-            <select
-              value={page}
-              onChange={(e) => setPage(e.target.value)}
-              className="h-9 rounded-lg border border-[var(--border)] bg-surface px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-            >
+            <OrderSelect value={page} onChange={setPage} icon={Globe}>
               <option value="all">Toutes les pages</option>
               {pages.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <Button variant="outline" size="default">
-              <Filter size={14} strokeWidth={1.75} />
-              Filtres
-            </Button>
+            </OrderSelect>
+            <OrderSelect value={productF} onChange={setProductF} icon={Package}>
+              <option value="all">Tous les produits</option>
+              {products.map((p) => <option key={p} value={p}>{p}</option>)}
+            </OrderSelect>
+            <OrderSelect value={zoneF} onChange={setZoneF} icon={MapPin}>
+              <option value="all">Toutes les zones</option>
+              {zones.map((z) => <option key={z} value={z}>{z}</option>)}
+            </OrderSelect>
+            <OrderSelect value={dateF} onChange={setDateF} icon={Calendar}>
+              {(['all', '24h', '7d', '30d', '90d'] as const).map((k) => <option key={k} value={k}>{DATE_LABELS[k]}</option>)}
+            </OrderSelect>
+            <OrderSelect value={riskF} onChange={(v) => setRiskF(v as 'all' | RiskLevel)} icon={ShieldAlert}>
+              <option value="all">Tous les risques</option>
+              {(Object.keys(RISK_META) as RiskLevel[]).map((k) => <option key={k} value={k}>{RISK_META[k].label}</option>)}
+            </OrderSelect>
+            <div className="flex items-center rounded-lg border border-[var(--border)] overflow-hidden">
+              {([['list', List], ['kanban', Columns3]] as const).map(([v, Icon]) => (
+                <button
+                  key={v}
+                  onClick={() => setViewPersist(v)}
+                  className={cn(
+                    'h-9 px-3 flex items-center gap-1.5 text-xs font-medium transition-colors',
+                    view === v ? 'bg-[var(--brand-soft)] text-[var(--brand)]' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                  title={v === 'list' ? 'Vue liste' : 'Vue kanban'}
+                >
+                  <Icon size={14} strokeWidth={1.75} />
+                </button>
+              ))}
+            </div>
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1">
             {STATUS_OPTIONS.map((s) => (
@@ -126,13 +206,14 @@ export default function OrdersPage() {
         </CardContent>
       </Card>
 
-      {/* Table */}
+      {/* Table / Kanban */}
+      {view === 'list' ? (
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="border-b border-[var(--border)]">
-                {['Client', 'Produit', 'Total', 'Page', 'Statut', 'Date'].map((h) => (
+                {['Client', 'Produit', 'Total', 'Risque', 'Page', 'Statut', 'Date'].map((h) => (
                   <th
                     key={h}
                     className="px-5 py-3 text-left text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]"
@@ -145,7 +226,7 @@ export default function OrdersPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-16 text-center text-sm text-muted-foreground">
+                  <td colSpan={7} className="px-5 py-16 text-center text-sm text-muted-foreground">
                     Aucune commande ne correspond aux filtres.
                   </td>
                 </tr>
@@ -187,6 +268,14 @@ export default function OrdersPage() {
                         {o.quantity && o.quantity > 1 ? <span className="text-[11px] text-muted-foreground"> × {o.quantity}</span> : null}
                       </td>
                       <td className="px-5 py-4 text-sm font-semibold tabular text-foreground">{formatDT(o.totalAmount)}</td>
+                      <td className="px-5 py-4">
+                        {(() => {
+                          const r = riskById.get(o.id)
+                          if (!r) return <span className="text-xs text-muted-foreground">—</span>
+                          const meta = RISK_META[r.level]
+                          return <Badge tone={meta.tone} dot title={r.reasons.join(' · ')}>{r.score}</Badge>
+                        })()}
+                      </td>
                       <td className="px-5 py-4"><Badge tone="neutral">{o.pageName?.split(' ').pop() ?? '—'}</Badge></td>
                       <td className="px-5 py-4"><Badge tone={cfg.tone} dot>{cfg.label}</Badge></td>
                       <td className="px-5 py-4 text-xs text-muted-foreground tabular">
@@ -203,7 +292,7 @@ export default function OrdersPage() {
                   <td colSpan={2} className="px-5 py-3 text-xs text-muted-foreground">
                     {filtered.length} commande{filtered.length > 1 ? 's' : ''}
                   </td>
-                  <td colSpan={4} className="px-5 py-3 text-sm font-semibold tabular text-foreground">
+                  <td colSpan={5} className="px-5 py-3 text-sm font-semibold tabular text-foreground">
                     Total : {formatDT(totalRev)}
                   </td>
                 </tr>
@@ -212,8 +301,47 @@ export default function OrdersPage() {
           </table>
         </div>
       </Card>
+      ) : (
+        <OrdersKanban orders={filtered} riskById={riskById} onSelect={setSelected} />
+      )}
 
       <OrderDrawer order={selected} onClose={() => setSelected(null)} />
+    </div>
+  )
+}
+
+function exportCsv(orders: Order[]) {
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const header = ['ID', 'Client', 'Téléphone', 'Adresse', 'Gouvernorat', 'Produit', 'Quantité', 'Total (DT)', 'Statut', 'Page', 'Date']
+  const lines = orders.map((o) => [
+    o.id, safeName(o.customerName), o.customerPhone ?? '', o.address ?? '', o.governorate ?? '',
+    o.product ?? '', o.quantity ?? 1, o.totalAmount, o.status, o.pageName ?? '', o.createdAt,
+  ].map(esc).join(';'))
+  // BOM so Excel opens the UTF-8 (Arabic names) correctly.
+  const blob = new Blob(['﻿' + [header.map(esc).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `commandes-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function OrderSelect({ value, onChange, children, icon: Icon }: { value: string; onChange: (v: string) => void; children: React.ReactNode; icon?: any }) {
+  return (
+    <div className="relative">
+      {Icon && <Icon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} strokeWidth={1.75} />}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          'appearance-none h-9 rounded-lg border border-[var(--border)] bg-surface text-sm text-foreground hover:border-[var(--border-strong)] focus:outline-none focus:ring-2 focus:ring-brand',
+          Icon ? 'pl-9 pr-8' : 'pl-3 pr-8',
+        )}
+      >
+        {children}
+      </select>
+      <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} strokeWidth={1.75} />
     </div>
   )
 }
@@ -483,6 +611,67 @@ function StatusSelect({
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function OrdersKanban({
+  orders, riskById, onSelect,
+}: { orders: Order[]; riskById: Map<string, RiskResult>; onSelect: (o: Order) => void }) {
+  const byStatus = useMemo(() => {
+    const m = new Map<OrderStatus, Order[]>()
+    for (const s of KANBAN_COLS) m.set(s, [])
+    for (const o of orders) m.get(o.status)?.push(o)
+    return m
+  }, [orders])
+
+  return (
+    <div className="overflow-x-auto pb-2 -mx-1 px-1">
+      <div className="flex gap-3 min-w-max items-start">
+        {KANBAN_COLS.map((s) => {
+          const cfg = STATUS_CFG[s]
+          const items = byStatus.get(s) ?? []
+          return (
+            <div key={s} className="w-[240px] shrink-0 rounded-xl border border-[var(--border)]" style={{ background: 'var(--surface-2)' }}>
+              <div className="px-3 py-2.5 flex items-center justify-between border-b border-[var(--border)]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: `var(--${cfg.tone}-fg)` }}>
+                  <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: `var(--${cfg.tone}-fg)` }} />
+                  {cfg.label}
+                </span>
+                <span className="text-[11px] font-medium text-muted-foreground tabular">{items.length}</span>
+              </div>
+              <div className="p-2 space-y-2 min-h-[60px] max-h-[65vh] overflow-y-auto">
+                {items.length === 0 ? (
+                  <div className="text-[11px] text-muted-foreground text-center py-4">Vide</div>
+                ) : items.map((o) => {
+                  const r = riskById.get(o.id)
+                  return (
+                    <button
+                      key={o.id}
+                      onClick={() => onSelect(o)}
+                      className="w-full text-left rounded-lg border border-[var(--border)] p-2.5 hover:border-[var(--border-strong)] transition-colors"
+                      style={{ background: 'var(--surface)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-semibold text-foreground truncate">{safeName(o.customerName)}</span>
+                        {r && <Badge tone={RISK_META[r.level].tone}>{r.score}</Badge>}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate mt-0.5">{o.product ?? '—'}</div>
+                      <div className="flex items-center justify-between mt-1.5">
+                        <span className="text-[12px] font-semibold tabular text-foreground">{formatDT(o.totalAmount)}</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {o.governorate ?? ''}{o.governorate ? ' · ' : ''}
+                          {new Date(o.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

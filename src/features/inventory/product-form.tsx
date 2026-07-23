@@ -21,16 +21,19 @@ interface FormState {
   ref_code: string
   name: string
   category: string
+  brand: string
   price: string
   original_price: string
+  cost_price: string
+  stock_qty: string
   image_url: string
   description: string
   in_stock: boolean
 }
 
 const EMPTY: FormState = {
-  page_id: '', ref_code: '', name: '', category: '', price: '', original_price: '',
-  image_url: '', description: '', in_stock: true,
+  page_id: '', ref_code: '', name: '', category: '', brand: '', price: '', original_price: '',
+  cost_price: '', stock_qty: '', image_url: '', description: '', in_stock: true,
 }
 
 export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }: Props) {
@@ -93,8 +96,11 @@ export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }:
         ref_code: product.sku ?? '',
         name: product.name ?? '',
         category: product.category ?? '',
+        brand: product.brand ?? '',
         price: String(product.price ?? ''),
         original_price: product.originalPrice != null ? String(product.originalPrice) : '',
+        cost_price: product.costPrice != null ? String(product.costPrice) : '',
+        stock_qty: product.stockQty != null ? String(product.stockQty) : '',
         image_url: product.image ?? '',
         description: product.description ?? '',
         in_stock: product.inStock,
@@ -131,8 +137,11 @@ export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }:
       ref_code:       form.ref_code.trim() || null,
       name:           form.name.trim(),
       category:       form.category.trim() || null,
+      brand:          form.brand.trim() || null,
       price:          parseFloat(form.price) || 0,
       original_price: form.original_price ? parseFloat(form.original_price) : null,
+      cost_price:     form.cost_price ? parseFloat(form.cost_price) : null,
+      stock_qty:      form.stock_qty.trim() ? (parseInt(form.stock_qty, 10) || 0) : null,
       image_url:      form.image_url.trim() || null,
       description:    form.description.trim() || null,
       in_stock:       form.in_stock,
@@ -185,7 +194,7 @@ export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }:
               {isEdit ? 'Modifier le produit' : 'Nouveau produit'}
             </div>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-              {isEdit ? (
+              {isEdit && form.page_id ? (
                 <span
                   className="inline-flex items-center gap-1.5 h-6 px-2 rounded-full text-[11px] font-medium"
                   style={{ background: 'var(--blue-bg)', color: 'var(--blue-fg)' }}
@@ -333,7 +342,7 @@ export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }:
             {/* Pricing */}
             <div className="px-6 pt-5">
               <SectionTitle>Tarification</SectionTitle>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <Field label="Prix (DT) *">
                   <Input
                     type="number" step="0.01" min="0"
@@ -351,6 +360,14 @@ export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }:
                     placeholder="39.00"
                   />
                 </Field>
+                <Field label="Coût d'achat (DT)" hint="Pour calculer la marge.">
+                  <Input
+                    type="number" step="0.01" min="0"
+                    value={form.cost_price}
+                    onChange={(e) => update('cost_price', e.target.value)}
+                    placeholder="12.00"
+                  />
+                </Field>
               </div>
             </div>
 
@@ -358,11 +375,28 @@ export function ProductForm({ product, pages, defaultPageId, onClose, onSaved }:
             <div className="px-6 pt-5 pb-5">
               <SectionTitle>Détails</SectionTitle>
               <div className="space-y-3">
-                <Field label="Catégorie">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Catégorie">
+                    <Input
+                      value={form.category}
+                      onChange={(e) => update('category', e.target.value)}
+                      placeholder="Ex : Earphones"
+                    />
+                  </Field>
+                  <Field label="Marque">
+                    <Input
+                      value={form.brand}
+                      onChange={(e) => update('brand', e.target.value)}
+                      placeholder="Ex : ECHOTECH"
+                    />
+                  </Field>
+                </div>
+                <Field label="Quantité en stock" hint="Vide = non suivi (seul le bouton En stock compte).">
                   <Input
-                    value={form.category}
-                    onChange={(e) => update('category', e.target.value)}
-                    placeholder="Ex : Earphones"
+                    type="number" step="1" min="0"
+                    value={form.stock_qty}
+                    onChange={(e) => update('stock_qty', e.target.value)}
+                    placeholder="Ex : 25"
                   />
                 </Field>
                 <Field label="Description">

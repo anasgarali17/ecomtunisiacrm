@@ -22,10 +22,13 @@ Deno.serve(async (req) => {
       throw new Error('FB_APP_ID or FB_APP_SECRET secret missing on the Edge Function')
     }
     const body = (await req.json().catch(() => ({}))) as Body
-    if (!body.shortLivedToken || !body.fbUserId) {
-      return jsonResponse({ ok: false, error: 'shortLivedToken and fbUserId are required' }, { status: 400, origin })
+    // fbUserId is NOT required — Facebook Login for Business often omits userID in
+    // the browser. We resolve the owner from the long-lived token itself below.
+    if (!body.shortLivedToken) {
+      return jsonResponse({ ok: false, error: 'shortLivedToken is required' }, { status: 400, origin })
     }
 
+    // 1) short-lived user token -> long-lived (~60-day) user token
     const longLived = await graphGet<ExchangedToken>('oauth/access_token', {
       grant_type: 'fb_exchange_token',
       client_id: FB_APP_ID,
@@ -33,7 +36,15 @@ Deno.serve(async (req) => {
       fb_exchange_token: body.shortLivedToken,
     })
 
-    const accounts = await graphGet<{ data: GraphPage[] }>(`${body.fbUserId}/accounts`, {
+    // 2) resolve owner id from the token (don't depend on a browser-supplied id)
+    let ownerId: string | null = body.fbUserId ?? null
+    try {
+      const me = await graphGet<{ id?: string }>('me', { access_token: longLived.access_token, fields: 'id' })
+      if (me.id) ownerId = String(me.id)
+    } catch { /* keep whatever fbUserId was passed */ }
+
+    // 3) list pages with the long-lived user token -> long-lived page tokens
+    const accounts = await graphGet<{ data: GraphPage[] }>('me/accounts', {
       access_token: longLived.access_token,
       fields: 'id,name,access_token,tasks',
       limit: '100',
@@ -44,7 +55,7 @@ Deno.serve(async (req) => {
       id: p.id,
       name: p.name,
       access_token: p.access_token,
-      owner_fb_user_id: body.fbUserId!,
+      owner_fb_user_id: ownerId,
       is_active: false,
       updated_at: new Date().toISOString(),
     }))
@@ -56,6 +67,7 @@ Deno.serve(async (req) => {
     return jsonResponse(
       {
         ok: true,
+        user_token_expires_in: longLived.expires_in ?? null,
         pages: accounts.data.map((p) => ({
           id: p.id,
           name: p.name,

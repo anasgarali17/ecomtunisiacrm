@@ -87,6 +87,20 @@ export interface PageTokenInfo {
   name: string
   category?: string
   tasks?: string[]
+  access_token?: string
+}
+
+// Fetch every Page the authenticated FB user has admin/edit access to.
+// Uses the user access token from FB.login() to call /me/accounts.
+// Returns each page WITH its own page access token, ready to persist.
+export async function fetchUserPages(userAccessToken: string): Promise<PageTokenInfo[]> {
+  const url = `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,category,tasks,access_token&limit=200&access_token=${encodeURIComponent(userAccessToken)}`
+  const res = await fetch(url)
+  const json = await res.json()
+  if (!res.ok || json.error) {
+    throw new Error(json.error?.message ?? `Impossible de lister les pages (${res.status})`)
+  }
+  return (json.data ?? []) as PageTokenInfo[]
 }
 
 // Verify a manually-pasted Page Access Token by calling Graph API directly.

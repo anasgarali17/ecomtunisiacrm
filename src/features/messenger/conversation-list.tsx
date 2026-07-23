@@ -1,4 +1,4 @@
-import { Search, Facebook, ChevronDown } from 'lucide-react'
+import { Search, Facebook, ChevronDown, UserCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { cn, safeName, initials, timeAgo } from '@/lib/utils'
@@ -17,6 +17,10 @@ interface Props {
   pages: PageOption[]
   pageFilter: string | 'all'
   onPageFilterChange: (id: string | 'all') => void
+  unresolvedCount: number
+  syncBusy: boolean
+  syncStatus?: string | null
+  onSyncNames: () => void
 }
 
 const FILTERS: { key: Props['filter']; label: string }[] = [
@@ -36,6 +40,7 @@ const STATUS_DOT: Record<Conversation['status'], string> = {
 export function ConversationList({
   conversations, activeId, onSelect, query, onQueryChange, filter, onFilterChange,
   pages, pageFilter, onPageFilterChange,
+  unresolvedCount, syncBusy, syncStatus, onSyncNames,
 }: Props) {
   const selectedPageName = pageFilter === 'all'
     ? 'Toutes les pages'
@@ -44,10 +49,44 @@ export function ConversationList({
     <div className="flex h-full flex-col border-r border-[var(--border)] bg-surface">
       {/* Header */}
       <div className="px-4 pt-4 pb-3 space-y-3 border-b border-[var(--border)]">
-        <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">Messenger</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">{conversations.length} conversations</p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold tracking-tight text-foreground">Messenger</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{conversations.length} conversations</p>
+          </div>
+          <button
+            type="button"
+            onClick={onSyncNames}
+            disabled={syncBusy}
+            title={
+              unresolvedCount > 0
+                ? `${unresolvedCount} nom(s) à résoudre via Graph API`
+                : 'Resynchroniser les noms depuis Facebook'
+            }
+            className={cn(
+              'shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors border',
+              unresolvedCount > 0
+                ? 'border-[var(--brand)] text-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[var(--brand)] hover:text-white'
+                : 'border-[var(--border)] text-muted-foreground hover:text-foreground hover:bg-[var(--surface-2)]',
+              syncBusy && 'opacity-60 cursor-progress',
+            )}
+          >
+            <UserCheck size={12} strokeWidth={1.75} className={syncBusy ? 'animate-pulse' : ''} />
+            {syncBusy
+              ? 'Synchro…'
+              : unresolvedCount > 0
+                ? `${unresolvedCount} à résoudre`
+                : 'Sync noms'}
+          </button>
         </div>
+        {syncStatus && (
+          <div
+            className="text-[11px] px-2.5 py-1.5 rounded-md"
+            style={{ background: 'var(--emerald-bg)', color: 'var(--emerald-fg)' }}
+          >
+            {syncStatus}
+          </div>
+        )}
         {pages.length > 0 && (
           <div className="relative">
             <Facebook

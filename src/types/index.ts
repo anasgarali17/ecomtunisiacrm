@@ -1,5 +1,6 @@
 export type OrderStatus =
-  | 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+  | 'pending' | 'confirmed' | 'processing' | 'shipped' | 'out_for_delivery'
+  | 'delivered' | 'paid' | 'returned' | 'cancelled'
 
 export interface Order {
   id: string
@@ -20,6 +21,7 @@ export interface Order {
   totalAmount: number
   notes: string | null
   status: OrderStatus
+  riskScore?: number | null
   pageId: string | null
   pageName: string | null
   createdAt: string
@@ -38,12 +40,29 @@ export interface Conversation {
   tags: string[]
 }
 
+export type AttachmentType = 'image' | 'audio' | 'video' | 'file' | 'sticker'
+
+export interface MessageAttachment {
+  type: AttachmentType
+  url: string
+}
+
+export interface AdReferral {
+  adId?: string | null
+  ref?: string | null
+  source?: string | null
+  title?: string | null
+  image?: string | null
+}
+
 export interface Message {
   id: string
   conversationId: string
   from: 'customer' | 'bot' | 'human'
   text: string
   at: string
+  attachments?: MessageAttachment[]
+  referral?: AdReferral | null
 }
 
 export interface Product {
@@ -52,11 +71,28 @@ export interface Product {
   sku: string
   name: string
   category: string
+  brand?: string | null
   price: number
   originalPrice: number | null
+  costPrice?: number | null
   inStock: boolean
+  stockQty?: number | null
+  lowStockThreshold?: number
   image: string | null
   description?: string | null
+}
+
+export interface Chatbot {
+  id: string
+  ownerId: string | null
+  name: string
+  description: string | null
+  systemPrompt: string | null
+  language: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+  pageCount?: number
 }
 
 export interface DashboardStats {

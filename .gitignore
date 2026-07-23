@@ -17,3 +17,5 @@ Thumbs.db
 # n8n workflow exports — contain hardcoded Supabase service-role + Meta app secrets.
 # Keep these in your local n8n instance / a separate secrets store, not in source.
 n8n-workflows/
+
+.vercel

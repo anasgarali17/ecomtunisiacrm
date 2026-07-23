@@ -1,11 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSupabaseSync, type SyncState } from '@/hooks/useSupabaseSync'
 import { useAuth } from '@/context/auth-context'
-import {
-  orders as mockOrders,
-  conversations as mockConversations,
-  messages as mockMessages,
-} from '@/data/mock'
 
 export type PageFilter = string | 'all'
 
@@ -47,9 +42,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [accessiblePageIds, pageFilter])
 
   // Source data — fall back to mock when Supabase is empty
-  const allOrders        = sync.orders.length        ? sync.orders        : mockOrders
-  const allConversations = sync.conversations.length ? sync.conversations : mockConversations
-  const allMessages      = Object.keys(sync.messages).length ? sync.messages : mockMessages
+  const allOrders        = sync.orders
+  const allConversations = sync.conversations
+  const allMessages      = sync.messages
 
   const filtered = useMemo(() => {
     // Step 1: enforce per-user page access for non-admins

@@ -11,10 +11,18 @@ import DashboardPage from '@/app/dashboard'
 import MessengerPage from '@/app/messenger'
 import AlertsPage from '@/app/alerts'
 import OrdersPage from '@/app/orders'
+import ConfirmationPage from '@/app/confirmation'
+import DeliveryPage from '@/app/delivery'
+import FinancePage from '@/app/finance'
 import CustomersPage from '@/app/customers'
 import InventoryPage from '@/app/inventory'
+import SuppliersPage from '@/app/suppliers'
+import PurchasesPage from '@/app/purchases'
+import RenewalsPage from '@/app/renewals'
+import MarketingPage from '@/app/marketing'
 import AnalyticsPage from '@/app/analytics'
 import PagesPage from '@/app/pages'
+import ChatbotsPage from '@/app/chatbots'
 import UsersPage from '@/app/users'
 import SettingsPage from '@/app/settings'
 import DatabasePage from '@/app/database'
@@ -57,11 +65,19 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/messenger"  element={<MessengerPage />} />
           <Route path="/alerts"     element={<AlertsPage />} />
           <Route path="/orders"     element={<OrdersPage />} />
+          <Route path="/confirmation" element={<ConfirmationPage />} />
+          <Route path="/delivery"   element={<DeliveryPage />} />
+          <Route path="/finance"    element={<FinancePage />} />
           <Route path="/map"        element={<MapPage />} />
           <Route path="/customers"  element={<CustomersPage />} />
           <Route path="/analytics"  element={<AnalyticsPage />} />
           <Route path="/inventory"  element={<InventoryPage />} />
+          <Route path="/suppliers"  element={<SuppliersPage />} />
+          <Route path="/purchases"  element={<PurchasesPage />} />
+          <Route path="/renewals"   element={<RenewalsPage />} />
+          <Route path="/marketing"  element={<MarketingPage />} />
           <Route path="/pages"      element={<PagesPage />} />
+          <Route path="/chatbots"   element={<ChatbotsPage />} />
           <Route path="/users"      element={<ManagerRoute><UsersPage /></ManagerRoute>} />
           <Route path="/database"   element={<AdminRoute><DatabasePage /></AdminRoute>} />
           <Route path="/settings"   element={<SettingsPage />} />

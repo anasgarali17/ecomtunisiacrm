@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ConversationList } from '@/features/messenger/conversation-list'
 import { MessageThread } from '@/features/messenger/message-thread'
 import { CustomerDetails } from '@/features/messenger/customer-details'
 import { useData } from '@/context/data-context'
 import { safeName } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { resolveMissingNames, isMissingName } from '@/lib/name-resolver'
 
 type MobileView = 'list' | 'thread' | 'details'
 
@@ -16,11 +17,46 @@ export default function MessengerPage() {
     pages: connectedPages,
     pageFilter,
     setPageFilter,
+    refresh,
   } = useData()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'open' | 'escalated' | 'completed'>('all')
   const [mobileView, setMobileView] = useState<MobileView>('list')
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncStatus, setSyncStatus] = useState<string | null>(null)
+
+  const unresolvedCount = useMemo(
+    () => allConversations.filter((c) => isMissingName(c.customerName)).length,
+    [allConversations],
+  )
+
+  const onSyncNames = async () => {
+    if (syncBusy) return
+    setSyncBusy(true)
+    setSyncStatus(null)
+    const scope = pageFilter === 'all' ? undefined : pageFilter
+    const r = await resolveMissingNames(scope)
+    setSyncBusy(false)
+    if (!r.ok) {
+      setSyncStatus(r.error ?? 'Échec de la synchronisation')
+      return
+    }
+    const parts: string[] = []
+    if (r.resolved > 0) parts.push(`${r.resolved} nom(s) résolu(s)`)
+    if (r.failed > 0) parts.push(`${r.failed} échec(s)`)
+    if (r.skipped_no_page > 0) parts.push(`${r.skipped_no_page} sans page`)
+    if (r.skipped_no_token > 0) parts.push(`${r.skipped_no_token} sans token`)
+    setSyncStatus(parts.length ? parts.join(' · ') : 'Aucun nom à résoudre')
+    refresh()
+  }
+
+  // Auto-dismiss the status banner after 6 seconds so it doesn't linger.
+  useEffect(() => {
+    if (!syncStatus) return
+    const t = setTimeout(() => setSyncStatus(null), 6000)
+    return () => clearTimeout(t)
+  }, [syncStatus])
 
   const pages = useMemo(() => {
     const map = new Map<string, string>()
@@ -57,8 +93,8 @@ export default function MessengerPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-56px)] md:grid md:grid-cols-[320px_minmax(0,1fr)_320px]">
-      <div className={cn('h-full', mobileView === 'list' ? 'block' : 'hidden md:block')}>
+    <div className="h-full overflow-hidden md:grid md:grid-cols-[320px_minmax(0,1fr)_320px] md:grid-rows-[minmax(0,1fr)]">
+      <div className={cn('h-full min-h-0 overflow-hidden', mobileView === 'list' ? 'block' : 'hidden md:block')}>
         <ConversationList
           conversations={filtered}
           activeId={effectiveActiveId}
@@ -70,9 +106,13 @@ export default function MessengerPage() {
           pages={pages}
           pageFilter={pageFilter}
           onPageFilterChange={setPageFilter}
+          unresolvedCount={unresolvedCount}
+          syncBusy={syncBusy}
+          syncStatus={syncStatus}
+          onSyncNames={() => void onSyncNames()}
         />
       </div>
-      <div className={cn('h-full', mobileView === 'thread' ? 'block' : 'hidden md:block')}>
+      <div className={cn('h-full min-h-0 overflow-hidden', mobileView === 'thread' ? 'block' : 'hidden md:block')}>
         <MessageThread
           conversation={active}
           messages={threadMessages}
@@ -80,7 +120,7 @@ export default function MessengerPage() {
           onMobileShowDetails={() => setMobileView('details')}
         />
       </div>
-      <div className={cn('h-full', mobileView === 'details' ? 'block' : 'hidden md:block')}>
+      <div className={cn('h-full min-h-0 overflow-hidden', mobileView === 'details' ? 'block' : 'hidden md:block')}>
         <CustomerDetails
           conversation={active}
           orders={orders}

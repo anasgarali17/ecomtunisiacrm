@@ -16,6 +16,7 @@ const DICT = {
   'nav.analytics':                { fr: 'Analytique',                        ar: 'التحليلات',                  en: 'Analytics' },
   'nav.inventory':                { fr: 'Inventaire',                        ar: 'المخزون',                    en: 'Inventory' },
   'nav.pages':                    { fr: 'Pages',                             ar: 'الصفحات',                    en: 'Pages' },
+  'nav.chatbots':                 { fr: 'Chatbots',                          ar: 'روبوتات الدردشة',            en: 'Chatbots' },
   'nav.users':                    { fr: 'Utilisateurs',                      ar: 'المستخدمون',                 en: 'Users' },
   'nav.database':                 { fr: 'Database',                          ar: 'قاعدة البيانات',             en: 'Database' },
   'nav.settings':                 { fr: 'Paramètres',                        ar: 'الإعدادات',                  en: 'Settings' },

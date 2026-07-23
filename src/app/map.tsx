@@ -38,31 +38,38 @@ interface GovStats {
 }
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
-  pending:    'En attente',
-  confirmed:  'Confirmée',
-  processing: 'En traitement',
-  shipped:    'Expédiée',
-  delivered:  'Livrée',
-  cancelled:  'Annulée',
+  pending:          'Nouvelle',
+  confirmed:        'Confirmée',
+  processing:       'En traitement',
+  shipped:          'Expédiée',
+  out_for_delivery: 'En livraison',
+  delivered:        'Livrée',
+  paid:             'Payée',
+  returned:         'Retournée',
+  cancelled:        'Annulée',
 }
 
 const STATUS_TONES: Record<OrderStatus, 'amber' | 'blue' | 'purple' | 'emerald' | 'rose'> = {
-  pending:    'amber',
-  confirmed:  'blue',
-  processing: 'purple',
-  shipped:    'blue',
-  delivered:  'emerald',
-  cancelled:  'rose',
+  pending:          'amber',
+  confirmed:        'blue',
+  processing:       'purple',
+  shipped:          'blue',
+  out_for_delivery: 'purple',
+  delivered:        'emerald',
+  paid:             'emerald',
+  returned:         'rose',
+  cancelled:        'rose',
 }
 
-const WON_STATUSES = new Set<OrderStatus>(['confirmed', 'processing', 'shipped', 'delivered'])
+const WON_STATUSES = new Set<OrderStatus>(['confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'paid'])
 
 function buildStats(orders: Order[]): GovStats[] {
   return governorates.map((g) => {
     const inGov = orders.filter((o) => o.governorate === g.name)
 
     const counts: Record<OrderStatus, number> = {
-      pending: 0, confirmed: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0,
+      pending: 0, confirmed: 0, processing: 0, shipped: 0, out_for_delivery: 0,
+      delivered: 0, paid: 0, returned: 0, cancelled: 0,
     }
     let revenue = 0
     const phones = new Set<string>()

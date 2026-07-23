@@ -34,7 +34,9 @@ const TABLE_HINTS: Record<string, { type: 'data' | 'system' | 'vector'; desc: st
   customer_orders:    { type: 'data',   icon: ShoppingCart,  desc: 'Customer orders' },
   message_buffer:     { type: 'system', icon: Inbox,         desc: 'Inbound message buffer' },
   order_extractions:  { type: 'data',   icon: FileText,      desc: 'AI-extracted order data' },
-  products:           { type: 'data',   icon: ShoppingCart,  desc: 'Product catalog' },
+  products:           { type: 'data',   icon: ShoppingCart,  desc: 'Product catalog (per page)' },
+  escalated_psids:    { type: 'data',   icon: FileText,      desc: 'Escalated customers + reason' },
+  messenger_users:    { type: 'system', icon: MessageSquare, desc: 'Resolved customer names' },
   rag:                { type: 'vector', icon: Brain,         desc: 'RAG embeddings' },
   ragtunisian:        { type: 'vector', icon: Brain,         desc: 'Tunisia-specific RAG' },
 }
@@ -93,6 +95,31 @@ const COL_TYPE_TONE: Record<string, 'blue' | 'emerald' | 'amber' | 'purple' | 'r
   uuid:        'purple',
   unknown:     'rose',
 }
+
+// Friendly, human-readable type + column labels so the grid reads like a
+// product, not a raw SQL dump.
+const TYPE_LABEL: Record<string, string> = {
+  text: 'text', numeric: 'number', bool: 'yes/no', jsonb: 'JSON',
+  array: 'list', timestamptz: 'date', uuid: 'ID', unknown: '—',
+}
+
+const COL_LABELS: Record<string, string> = {
+  psid: 'PSID', id: 'ID', page_id: 'Page ID', chatbot_id: 'Chatbot ID',
+  product_id: 'Product ID', owner_fb_user_id: 'FB owner', ref_code: 'Ref code',
+  created_at: 'Created', updated_at: 'Updated', order_date: 'Order date',
+  escalated_at: 'Escalated', name_fetched_at: 'Name fetched', last_seen_at: 'Last seen',
+  first_seen_at: 'First seen', profile_pic: 'Profile pic', last_message: 'Last message',
+  customer_name: 'Customer', first_name: 'First name', last_name: 'Last name',
+  confirmation_status: 'Status', in_stock: 'In stock', original_price: 'Original price',
+  chunk_index: 'Chunk', product_name: 'Product', image_url: 'Image', system_prompt: 'System prompt',
+}
+function humanizeCol(name: string): string {
+  return COL_LABELS[name] ?? name.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+}
+
+// Arabic content must render sans-serif + right-to-left, never cramped monospace.
+const ARABIC_RE = /[؀-ۿݐ-ݿ]/
+const isArabic = (s: string) => ARABIC_RE.test(s)
 
 interface TableState {
   count: number | null
@@ -590,15 +617,15 @@ export default function DatabasePage() {
                       <TableHeader>
                         <TableRow style={{ background: 'var(--surface-2)' }}>
                           {state.schema.filter((c) => !hiddenForActive.has(c.col)).map((c) => (
-                            <TableHead key={c.col} className="font-mono">
-                              <span className="inline-flex items-center gap-1.5">
-                                {c.col}
-                                <Badge tone={COL_TYPE_TONE[c.type] ?? 'blue'} className="text-[8px] py-0 h-[13px] font-normal">{c.type}</Badge>
-                              </span>
+                            <TableHead key={c.col} className="whitespace-nowrap normal-case py-2.5">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-[12.5px] font-semibold text-foreground tracking-normal">{humanizeCol(c.col)}</span>
+                                <span className="text-[10px] font-normal text-text-muted lowercase tracking-normal">{c.col} · {TYPE_LABEL[c.type] ?? c.type}</span>
+                              </div>
                             </TableHead>
                           ))}
                           {active.name === 'ai_conversations' && (
-                            <TableHead className="w-[140px]">Participants</TableHead>
+                            <TableHead className="w-[140px] normal-case text-[12.5px] font-semibold text-foreground">Participants</TableHead>
                           )}
                           <TableHead className="w-10" />
                         </TableRow>
@@ -631,9 +658,9 @@ export default function DatabasePage() {
                                 {state.schema.filter((c) => !hiddenForActive.has(c.col)).map((c) => (
                                   <TableCell
                                     key={c.col}
-                                    className="text-[12px] font-mono whitespace-nowrap max-w-[280px] truncate"
+                                    className="align-top py-3 px-4 max-w-[340px]"
                                   >
-                                    {renderCell(row[c.col], c.type)}
+                                    {renderCell(row[c.col], c.type, c.col)}
                                   </TableCell>
                                 ))}
                                 {active.name === 'ai_conversations' && (
@@ -974,11 +1001,14 @@ function RowFields({ row }: { row: any }) {
           className="rounded-lg px-3 py-2.5"
           style={{ background: 'var(--surface-2)' }}
         >
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono font-semibold">{k}</span>
-            <Badge tone={COL_TYPE_TONE[inferType(v)] ?? 'blue'} className="text-[9px] py-0 h-[14px]">{inferType(v)}</Badge>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="text-[11px] font-semibold text-foreground">
+              {humanizeCol(k)}
+              <span className="ml-1.5 font-mono text-[10px] font-normal text-text-muted">{k}</span>
+            </span>
+            <Badge tone={COL_TYPE_TONE[inferType(v)] ?? 'blue'} className="text-[9px] py-0 h-[14px]">{TYPE_LABEL[inferType(v)] ?? inferType(v)}</Badge>
           </div>
-          <div className="text-[12px] font-mono break-all text-foreground">
+          <div className="break-words text-foreground">
             {renderDrawerValue(v)}
           </div>
         </div>
@@ -988,40 +1018,93 @@ function RowFields({ row }: { row: any }) {
 }
 
 function renderDrawerValue(v: unknown): React.ReactNode {
-  if (v == null) return <span className="text-muted-foreground italic">null</span>
+  if (v == null || v === '') return <span className="text-text-muted italic">—</span>
+  if (Array.isArray(v) && v.length > 8 && v.every((x) => typeof x === 'number')) {
+    return <span className={CHIP} style={{ background: 'var(--purple-bg)', color: 'var(--purple-fg)' }}><Brain size={11} strokeWidth={2} /> {v.length}-dim vector</span>
+  }
   if (typeof v === 'object') {
-    return <pre className="whitespace-pre-wrap font-mono text-[11px] text-foreground">{JSON.stringify(v, null, 2)}</pre>
+    return (
+      <pre className="whitespace-pre-wrap font-mono text-[11px] text-foreground max-h-64 overflow-auto rounded-md p-2.5" style={{ background: 'var(--surface)' }}>
+        {JSON.stringify(v, null, 2)}
+      </pre>
+    )
   }
   if (typeof v === 'boolean') {
     return <Badge tone={v ? 'emerald' : 'rose'} className="text-[10px]">{String(v)}</Badge>
   }
-  return <span>{String(v)}</span>
+  const s = String(v)
+  const rtl = isArabic(s)
+  return <span className="block text-[13px] leading-relaxed text-foreground" dir={rtl ? 'rtl' : undefined} style={rtl ? { textAlign: 'right' } : undefined}>{s}</span>
 }
 
-function renderCell(v: unknown, type: string): React.ReactNode {
-  if (v == null) return <span className="text-muted-foreground">null</span>
+const CHIP = 'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium'
+
+function renderCell(v: unknown, type: string, col: string): React.ReactNode {
+  if (v == null || v === '') return <span className="text-text-muted">—</span>
+
   if (typeof v === 'boolean') {
-    return <Badge tone={v ? 'emerald' : 'rose'} className="text-[10px] py-0 h-[16px]">{String(v)}</Badge>
+    return <Badge tone={v ? 'emerald' : 'rose'} className="text-[10px] py-0 h-[17px]">{v ? 'yes' : 'no'}</Badge>
   }
+
   if (Array.isArray(v)) {
-    if (v.length === 0) return <span className="text-muted-foreground">[]</span>
-    return <span className="text-foreground" title={JSON.stringify(v)}>[{v.length} items]</span>
-  }
-  if (typeof v === 'object') {
-    const json = JSON.stringify(v)
+    if (v.length === 0) return <span className="text-text-muted">empty</span>
+    // A long all-number array is an embedding vector — show it compactly.
+    if (v.length > 8 && v.every((x) => typeof x === 'number')) {
+      return (
+        <span className={CHIP} style={{ background: 'var(--purple-bg)', color: 'var(--purple-fg)' }} title={`${v.length}-dimensional embedding`}>
+          <Brain size={11} strokeWidth={2} /> {v.length}-dim vector
+        </span>
+      )
+    }
     return (
-      <span className="text-[var(--purple-fg)] truncate inline-block max-w-[260px] align-middle" title={json}>
-        {'{ '}{Object.keys(v as any).slice(0, 3).join(', ')}{Object.keys(v as any).length > 3 ? '…' : ''}{' }'}
+      <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium"
+        style={{ background: 'var(--surface-2)', color: 'var(--text-secondary)' }} title={JSON.stringify(v).slice(0, 400)}>
+        {v.length} item{v.length !== 1 ? 's' : ''}
       </span>
     )
   }
+
+  if (typeof v === 'object') {
+    const keys = Object.keys(v as Record<string, unknown>)
+    return (
+      <span className={CHIP} style={{ background: 'var(--purple-bg)', color: 'var(--purple-fg)' }} title={JSON.stringify(v, null, 2).slice(0, 700)}>
+        {'{ }'} {keys.length} field{keys.length !== 1 ? 's' : ''}
+      </span>
+    )
+  }
+
   if (type === 'timestamptz' && typeof v === 'string') {
-    return <span className="text-foreground tabular">{new Date(v).toLocaleString('en-US')}</span>
+    const d = new Date(v)
+    return (
+      <span className="tabular text-muted-foreground whitespace-nowrap text-[12px]" title={d.toISOString()}>
+        {d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+        <span className="text-text-muted"> · {d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+      </span>
+    )
   }
+
   if (type === 'uuid') {
-    return <span className="text-muted-foreground" title={String(v)}>{String(v).slice(0, 8)}…</span>
+    return <span className="font-mono text-[11px] text-text-muted whitespace-nowrap" title={String(v)}>{String(v).slice(0, 8)}…</span>
   }
+
   const s = String(v)
-  if (s.length > 80) return <span className="text-foreground truncate inline-block max-w-[260px] align-middle" title={s}>{s.slice(0, 80)}…</span>
-  return <span className="text-foreground">{s}</span>
+  // ID / token / code columns keep monospace so digits line up.
+  if (/(^|_)(id|psid|token|ref|code)$/i.test(col) || /^\d{11,}$/.test(s)) {
+    return <span className="font-mono text-[12px] text-muted-foreground whitespace-nowrap" title={s}>{s.length > 22 ? s.slice(0, 22) + '…' : s}</span>
+  }
+  if (type === 'numeric') {
+    return <span className="tabular text-foreground text-[13px]">{s}</span>
+  }
+  // Readable prose — proportional font, wraps to 2 lines, RTL for Arabic.
+  const rtl = isArabic(s)
+  return (
+    <span
+      className="block text-[13px] leading-snug text-foreground line-clamp-2"
+      dir={rtl ? 'rtl' : undefined}
+      style={rtl ? { textAlign: 'right' } : undefined}
+      title={s}
+    >
+      {s}
+    </span>
+  )
 }

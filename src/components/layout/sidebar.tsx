@@ -3,7 +3,8 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, MessageSquare, AlertTriangle, ShoppingCart,
   Map, Users, BarChart3, Package, Globe, UserCog,
-  Database, Settings, X,
+  Database, Settings, X, Bot, PhoneCall, Truck, Wallet, Factory, PackagePlus,
+  RotateCcw, Megaphone,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useI18n, type TKey } from '@/context/i18n-context'
@@ -12,24 +13,63 @@ import { VarioLogo } from '@/components/brand/vario-logo'
 
 type NavItem = {
   to: string
-  key: TKey
+  key?: TKey
+  label?: string
   icon: React.ComponentType<{ size?: number; strokeWidth?: number }>
   adminOnly?: boolean
   managerOnly?: boolean
 }
 
-const NAV: NavItem[] = [
-  { to: '/',           key: 'nav.dashboard', icon: LayoutDashboard },
-  { to: '/messenger',  key: 'nav.messenger', icon: MessageSquare },
-  { to: '/alerts',     key: 'nav.alerts',    icon: AlertTriangle },
-  { to: '/orders',     key: 'nav.orders',    icon: ShoppingCart },
-  { to: '/map',        key: 'nav.map',       icon: Map },
-  { to: '/customers',  key: 'nav.customers', icon: Users },
-  { to: '/analytics',  key: 'nav.analytics', icon: BarChart3 },
-  { to: '/inventory',  key: 'nav.inventory', icon: Package },
-  { to: '/pages',      key: 'nav.pages',     icon: Globe },
-  { to: '/users',      key: 'nav.users',     icon: UserCog, managerOnly: true },
-  { to: '/database',   key: 'nav.database',  icon: Database, adminOnly: true },
+type NavGroup = { title: string | null; items: NavItem[] }
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    title: null,
+    items: [{ to: '/', key: 'nav.dashboard', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Opérations',
+    items: [
+      { to: '/orders',       key: 'nav.orders',   icon: ShoppingCart },
+      { to: '/confirmation', label: 'Confirmation', icon: PhoneCall },
+      { to: '/delivery',     label: 'Livraison',    icon: Truck },
+      { to: '/customers',    key: 'nav.customers', icon: Users },
+      { to: '/renewals',     label: 'Relances',     icon: RotateCcw },
+    ],
+  },
+  {
+    title: 'Canaux',
+    items: [
+      { to: '/messenger', key: 'nav.messenger', icon: MessageSquare },
+      { to: '/alerts',    key: 'nav.alerts',    icon: AlertTriangle },
+      { to: '/pages',     key: 'nav.pages',     icon: Globe },
+      { to: '/chatbots',  key: 'nav.chatbots',  icon: Bot },
+    ],
+  },
+  {
+    title: 'Catalogue',
+    items: [
+      { to: '/inventory', key: 'nav.inventory', icon: Package },
+      { to: '/suppliers', label: 'Fournisseurs', icon: Factory },
+      { to: '/purchases', label: 'Achats',       icon: PackagePlus },
+    ],
+  },
+  {
+    title: 'Pilotage',
+    items: [
+      { to: '/analytics', key: 'nav.analytics', icon: BarChart3 },
+      { to: '/finance',   label: 'Finance',     icon: Wallet },
+      { to: '/marketing', label: 'Marketing',   icon: Megaphone },
+      { to: '/map',       key: 'nav.map',       icon: Map },
+    ],
+  },
+  {
+    title: 'Système',
+    items: [
+      { to: '/users',    key: 'nav.users',    icon: UserCog, managerOnly: true },
+      { to: '/database', key: 'nav.database', icon: Database, adminOnly: true },
+    ],
+  },
 ]
 
 interface SidebarProps {
@@ -40,11 +80,16 @@ interface SidebarProps {
 export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   const { t } = useI18n()
   const { isAdmin, isManager } = useAuth()
-  const visibleNav = NAV.filter((item) => {
-    if (item.adminOnly && !isAdmin) return false
-    if (item.managerOnly && !isManager) return false
-    return true
-  })
+  const visibleGroups = NAV_GROUPS
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((item) => {
+        if (item.adminOnly && !isAdmin) return false
+        if (item.managerOnly && !isManager) return false
+        return true
+      }),
+    }))
+    .filter((g) => g.items.length > 0)
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -94,9 +139,18 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
-          {visibleNav.map(({ to, key, icon: Icon }) => (
-            <NavItemRow key={to} to={to} label={t(key)} Icon={Icon} onNavigate={onMobileClose} />
+        <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-3">
+          {visibleGroups.map((g, gi) => (
+            <div key={g.title ?? gi} className="space-y-0.5">
+              {g.title && (
+                <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                  {g.title}
+                </div>
+              )}
+              {g.items.map(({ to, key, label, icon: Icon }) => (
+                <NavItemRow key={to} to={to} label={label ?? (key ? t(key) : to)} Icon={Icon} onNavigate={onMobileClose} />
+              ))}
+            </div>
           ))}
         </nav>
 

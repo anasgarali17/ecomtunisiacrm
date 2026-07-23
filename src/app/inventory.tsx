@@ -207,10 +207,15 @@ export default function InventoryPage() {
                       <ImageIcon size={24} strokeWidth={1.5} />
                     </div>
                   )}
-                  <div className="absolute top-2.5 left-2.5">
+                  <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1">
                     <Badge tone={p.inStock ? 'emerald' : 'rose'} dot>
                       {p.inStock ? 'En stock' : 'Rupture'}
                     </Badge>
+                    {p.stockQty != null && (
+                      <Badge tone={p.stockQty <= 0 ? 'rose' : p.stockQty <= (p.lowStockThreshold ?? 3) ? 'amber' : 'neutral'}>
+                        {p.stockQty} unité{p.stockQty > 1 ? 's' : ''}
+                      </Badge>
+                    )}
                   </div>
                   {discount > 0 && (
                     <div className="absolute top-2.5 right-2.5">

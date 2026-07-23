@@ -6,7 +6,6 @@ import {
 } from 'recharts'
 import { TrendingUp, TrendingDown, Users, DollarSign, Globe } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
-import { weeklyTrend, topProducts } from '@/data/mock'
 import { useData } from '@/context/data-context'
 import { KpiCard } from '@/components/ui/kpi-card'
 import { formatDT } from '@/lib/utils'
@@ -50,6 +49,41 @@ export default function AnalyticsPage() {
       m.set(k, (m.get(k) ?? 0) + o.totalAmount)
     }
     return [...m.entries()].map(([name, value]) => ({ name, value }))
+  }, [filteredOrders])
+
+  // Real 7-day trend: conversations by last activity, orders by creation date.
+  const weeklyTrend = useMemo(() => {
+    const now = new Date()
+    const days: { day: string; conversations: number; orders: number }[] = []
+    for (let i = 6; i >= 0; i--) {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1)
+      const inDay = (iso: string | null | undefined) => {
+        if (!iso) return false
+        const t = new Date(iso).getTime()
+        return t >= start.getTime() && t < end.getTime()
+      }
+      days.push({
+        day: start.toLocaleDateString('fr-FR', { weekday: 'short' }),
+        conversations: filteredConversations.filter((c) => inDay(c.lastActive)).length,
+        orders: filteredOrders.filter((o) => inDay(o.createdAt)).length,
+      })
+    }
+    return days
+  }, [filteredConversations, filteredOrders])
+
+  // Real top products aggregated from orders (multi-product rows split on +/,).
+  const topProducts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const o of filteredOrders) {
+      for (const p of (o.product ?? '').split(/[+,]/).map((s) => s.trim()).filter(Boolean)) {
+        m.set(p, (m.get(p) ?? 0) + 1)
+      }
+    }
+    return [...m.entries()]
+      .map(([name, sales]) => ({ name, sales }))
+      .sort((a, b) => b.sales - a.sales)
+      .slice(0, 6)
   }, [filteredOrders])
 
   // Live KPIs derived from filtered data

@@ -56,20 +56,12 @@ export function useSupabaseSync(): SyncState {
       else supabaseHits++
 
       const extByPsid = new Map((extRows ?? []).map((e: any) => [String(e.psid), e]))
-      const allPsids = new Set<string>([
-        ...(orderRows ?? []).map((o: any) => String(o.psid)),
-        ...(extRows ?? []).map((e: any) => String(e.psid)),
-      ])
 
-      // Messenger user directory (PSID → name)
+      // Messenger user directory (PSID → name) — fallback name source
       const { data: dirRows, error: dirErr } = await supabase!
         .from('messenger_users').select('psid,name')
       if (dirErr) supabaseFails++
       else supabaseHits++
-      const nameByPsid: Record<string, string> = {}
-      ;(dirRows ?? []).forEach((r: any) => {
-        if (r.psid && r.name) nameByPsid[String(r.psid)] = r.name
-      })
 
       // Pages directory (page_id → page name)
       const { data: pageRows, error: pageErr } = await supabase!
@@ -81,34 +73,49 @@ export function useSupabaseSync(): SyncState {
         if (p.id) pageNameById[String(p.id)] = p.name ?? `Page ${String(p.id).slice(-6)}`
       })
 
-      const mergedOrders: Order[] = []
-      for (const psid of allPsids) {
-        const ord = (orderRows ?? []).find((o: any) => String(o.psid) === psid)
-        const ext = extByPsid.get(psid)
-        const merged = { ...(ext ?? {}), ...(ord ?? {}), psid }
-        mergedOrders.push(mapOrder(merged, pageNameById, nameByPsid))
-      }
-      setOrders(mergedOrders)
-
-      // Conversations
+      // Conversations — fetched BEFORE orders so order customer names match the
+      // exact names shown in the Messenger section.
       const { data: convRows, error: convErr } = await supabase!
         .from('ai_conversations').select('*')
         .order('updated_at', { ascending: false }).limit(500)
       if (convErr) supabaseFails++
       else supabaseHits++
 
-      // Include any orphan page_ids referenced by conversations but missing from pages table,
-      // so the filter dropdown still shows them under a fallback label.
+      // PSID → display name: prefer the resolved ai_conversations name (same source
+      // Messenger shows), fall back to the messenger_users directory. Skip placeholders.
+      const isPlaceholder = (n: string) => /^(client|user|utilisateur)\s+\d+$/i.test(n)
+      const nameByPsid: Record<string, string> = {}
+      ;(dirRows ?? []).forEach((r: any) => {
+        const nm = r.name ? String(r.name).trim() : ''
+        if (r.psid && nm && !isPlaceholder(nm)) nameByPsid[String(r.psid)] = nm
+      })
+      ;(convRows ?? []).forEach((c: any) => {
+        const nm = c.customer_name ? String(c.customer_name).trim() : ''
+        if (c.psid && nm && !isPlaceholder(nm)) nameByPsid[String(c.psid)] = nm
+      })
+
+      // Orders — one Order per customer_orders row (each a real purchase, so repeat
+      // buys are counted), plus any in-progress extraction with no confirmed order yet.
+      const orderRowsArr = (orderRows ?? []) as any[]
+      const psidsWithOrder = new Set(orderRowsArr.map((o) => String(o.psid)))
+      const builtOrders: Order[] = orderRowsArr.map((ord) => {
+        const psid = String(ord.psid)
+        return mapOrder({ ...(extByPsid.get(psid) ?? {}), ...ord, psid }, pageNameById, nameByPsid)
+      })
+      for (const [psid, ext] of extByPsid) {
+        if (!psidsWithOrder.has(psid)) builtOrders.push(mapOrder({ ...(ext as any), psid }, pageNameById, nameByPsid))
+      }
+      setOrders(builtOrders)
+
+      // Include any orphan page_ids referenced by conversations but missing from pages table.
       ;(convRows ?? []).forEach((c: any) => {
         if (c.page_id && !pageNameById[String(c.page_id)]) {
           pageNameById[String(c.page_id)] = `Page ${String(c.page_id).slice(-6)}`
         }
       })
-      setPages(
-        Object.entries(pageNameById).map(([id, name]) => ({ id, name })),
-      )
+      setPages(Object.entries(pageNameById).map(([id, name]) => ({ id, name })))
 
-      const convs = (convRows ?? []).map((c: any) => mapConversation(c, pageNameById))
+      const convs = (convRows ?? []).map((c: any) => mapConversation(c, pageNameById, nameByPsid))
       setConversations(convs)
 
       const msgMap: Record<string, Message[]> = {}

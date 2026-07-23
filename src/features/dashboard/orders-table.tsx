@@ -7,12 +7,15 @@ import type { OrderStatus } from '@/types'
 import { formatDT, initials, safeName } from '@/lib/utils'
 
 const STATUS: Record<OrderStatus, { label: string; tone: 'emerald' | 'blue' | 'amber' | 'purple' | 'rose' }> = {
-  pending:    { label: 'En attente',  tone: 'amber'   },
-  confirmed:  { label: 'Confirmée',   tone: 'blue'    },
-  processing: { label: 'Traitement',  tone: 'purple'  },
-  shipped:    { label: 'Expédiée',    tone: 'blue'    },
-  delivered:  { label: 'Livrée',      tone: 'emerald' },
-  cancelled:  { label: 'Annulée',     tone: 'rose'    },
+  pending:          { label: 'Nouvelle',     tone: 'amber'   },
+  confirmed:        { label: 'Confirmée',    tone: 'blue'    },
+  processing:       { label: 'Traitement',   tone: 'purple'  },
+  shipped:          { label: 'Expédiée',     tone: 'blue'    },
+  out_for_delivery: { label: 'En livraison', tone: 'purple'  },
+  delivered:        { label: 'Livrée',       tone: 'emerald' },
+  paid:             { label: 'Payée',        tone: 'emerald' },
+  returned:         { label: 'Retournée',    tone: 'rose'    },
+  cancelled:        { label: 'Annulée',      tone: 'rose'    },
 }
 
 export function OrdersTable() {

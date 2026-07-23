@@ -188,6 +188,7 @@
   --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
 
   --color-bg:               var(--bg);
+  --color-background:       var(--surface);
   --color-surface:          var(--surface);
   --color-surface-2:        var(--surface-2);
   --color-border:           var(--border);
@@ -216,7 +217,7 @@
 
 /* Reset */
 *, *::before, *::after { box-sizing: border-box; }
-html, body, #root { height: 100%; }
+html, body, #root { height: 100%; overflow: hidden; }
 body {
   margin: 0;
   font-family: 'Inter', system-ui, sans-serif;

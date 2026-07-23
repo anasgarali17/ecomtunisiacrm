@@ -13,7 +13,7 @@ Three functions that mirror the n8n webhooks the CRM currently calls:
 ```bash
 npm i -g supabase            # or: scoop install supabase
 supabase login
-supabase link --project-ref ptdoszdekjoondqpewdb
+supabase link --project-ref gyeyzdjphxmqhttbjdwv
 ```
 
 ## Required secrets
